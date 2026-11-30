@@ -35,26 +35,32 @@ const HomeSculpture = memo(({ onAccent }: Props) => {
         let cancelled = false;
 
         async function setupDiorama() {
-            const { mountDeskDiorama: mount } = await import('../../utils/homeDeskDiorama');
+            try {
+                const { mountDeskDiorama: mount } = await import('../../utils/homeDeskDiorama');
 
-            if (cancelled || !canvasRef.current || !wrapRef.current) return;
+                if (cancelled || !canvasRef.current || !wrapRef.current) return;
 
-            const currentThemePref = useUIStore.getState().theme;
-            const initialTheme =
-                currentThemePref === 'dark' ||
-                (currentThemePref === 'auto' &&
-                    globalThis.matchMedia('(prefers-color-scheme: dark)').matches)
-                    ? 'dark'
-                    : 'light';
+                const currentThemePref = useUIStore.getState().theme;
+                const initialTheme =
+                    currentThemePref === 'dark' ||
+                    (currentThemePref === 'auto' &&
+                        globalThis.matchMedia('(prefers-color-scheme: dark)').matches)
+                        ? 'dark'
+                        : 'light';
 
-            const instance = mount(canvasRef.current, wrapRef.current, {
-                accent: useUIStore.getState().homeAccent,
-                theme: initialTheme,
-                weatherIndex: useHomeInteraction.getState().weatherIndex,
-            });
+                const instance = mount(canvasRef.current, wrapRef.current, {
+                    accent: useUIStore.getState().homeAccent,
+                    theme: initialTheme,
+                    weatherIndex: useHomeInteraction.getState().weatherIndex,
+                });
 
-            renderer.current = instance;
-            setInteractive(Boolean(instance));
+                renderer.current = instance;
+                setInteractive(Boolean(instance));
+            } catch {
+                if (!cancelled) {
+                    setInteractive(false);
+                }
+            }
         }
 
         void setupDiorama();
@@ -65,6 +71,21 @@ const HomeSculpture = memo(({ onAccent }: Props) => {
             renderer.current = null;
         };
     }, []);
+
+    // canvas 从 hidden 切换为可见后补做一次尺寸与首帧同步，避免首次无缓存冷加载时画布未刷新。
+    useEffect(() => {
+        if (!interactive) return;
+
+        renderer.current?.resize();
+
+        const frame = globalThis.requestAnimationFrame(() => {
+            renderer.current?.resize();
+        });
+
+        return () => {
+            globalThis.cancelAnimationFrame(frame);
+        };
+    }, [interactive]);
 
     useEffect(() => {
         renderer.current?.updateState({

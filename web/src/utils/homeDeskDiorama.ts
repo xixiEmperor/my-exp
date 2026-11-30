@@ -933,8 +933,22 @@ export function mountDeskDiorama(
         }
     }
 
+    let resizeRetryId = 0;
+
     function resize() {
+        if (resizeRetryId) {
+            globalThis.cancelAnimationFrame(resizeRetryId);
+            resizeRetryId = 0;
+        }
+
         const rect = wrap.getBoundingClientRect();
+
+        if (rect.width < 10) {
+            resizeRetryId = globalThis.requestAnimationFrame(resize);
+
+            return;
+        }
+
         const size = Math.max(rect.width, 220);
         const h = Math.round((size * 580) / 600);
         const dpr = Math.min(globalThis.devicePixelRatio || 1, 2);
@@ -944,9 +958,11 @@ export function mountDeskDiorama(
         glRenderer.setPixelRatio(dpr);
         glRenderer.setSize(size, h, false);
 
-        if (reducedMotion.matches) {
-            draw(performance.now());
-        } else {
+        if (visible && !document.hidden) {
+            glRenderer.render(scene, camera);
+        }
+
+        if (!reducedMotion.matches) {
             requestDraw();
         }
     }
@@ -1024,7 +1040,11 @@ export function mountDeskDiorama(
     listen(window, 'resize', resize);
 
     function observeVisibility(entries: IntersectionObserverEntry[]) {
-        visible = entries[0].isIntersecting;
+        const latest = entries[entries.length - 1];
+
+        if (!latest) return;
+
+        visible = latest.isIntersecting;
 
         if (visible) {
             requestDraw();
@@ -1038,7 +1058,22 @@ export function mountDeskDiorama(
     const visibilityObserver =
         'IntersectionObserver' in window ? new IntersectionObserver(observeVisibility) : null;
 
-    visibilityObserver?.observe(canvas);
+    // 监听始终可见的外层容器 wrap，避免 canvas 初始 hidden 时误报不可见导致首屏空白。
+    visibilityObserver?.observe(wrap);
+
+    function handleContextLost(event: Event) {
+        event.preventDefault();
+        globalThis.cancelAnimationFrame(frameId);
+        frameId = 0;
+    }
+
+    function handleContextRestored() {
+        applyStateAppearance();
+        resize();
+    }
+
+    listen(canvas, 'webglcontextlost', handleContextLost);
+    listen(canvas, 'webglcontextrestored', handleContextRestored);
 
     function visibilityChanged() {
         if (document.hidden) {
@@ -1057,6 +1092,7 @@ export function mountDeskDiorama(
         visible = false;
         controller.abort();
         globalThis.cancelAnimationFrame(frameId);
+        globalThis.cancelAnimationFrame(resizeRetryId);
         sizeObserver?.disconnect();
         visibilityObserver?.disconnect();
         useHomeInteraction.getState().setSpinning(false);
@@ -1069,6 +1105,7 @@ export function mountDeskDiorama(
 
     return {
         updateState,
+        resize,
         beginDrag,
         moveDrag,
         endDrag,

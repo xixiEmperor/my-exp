@@ -1,16 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useWeather } from '../../hooks/useWeather';
-import { useHomeBuddy } from '../../hooks/useHomeBuddy';
 import { useHomeVisibility, useHomeDocumentHidden } from '../../hooks/useHomeExperience';
 import { useHomeInteraction } from '../../stores/homeInteraction';
-import { useUIStore } from '../../stores/ui';
-import { usePrefersDark } from '../../hooks/usePrefersDark';
-import WeatherArt from './WeatherArt';
-import normalImage from '../../assets/home/buddy-chef.png';
-import sleepImage from '../../assets/home/buddy-chef-sleep.png';
-import dizzyImage from '../../assets/home/buddy-chef-dizzy.png';
+import WeatherArt, { type WeatherKind } from './WeatherArt';
 
-function weatherKind(code?: number) {
+function weatherKind(code?: number): WeatherKind {
     if (code === undefined) return 'unknown';
 
     if (code === 0) return 'sun';
@@ -44,7 +38,7 @@ export function HomeWeatherHanger() {
     useEffect(() => {
         if (code === undefined) return;
 
-        // 实况图形与小伙伴共用天气状态，未定位时不预设晴天。
+        // 实况图形与左下角奶龙看板娘共用天气状态，未定位时不预设晴天。
         useHomeInteraction.getState().setWeatherIndex(buddyWeather(code));
 
         useHomeInteraction
@@ -58,18 +52,27 @@ export function HomeWeatherHanger() {
         useHomeInteraction.getState().announce(status);
     }, [hasError, status]);
 
-    let action = '获取 ↗';
+    const kind = weatherKind(code);
+    let actionLabel = '获取天气';
+    let actionIcon = '↗';
 
-    if (isLoading) action = '查询中';
-    else if (hasError) action = '重试 ↻';
-    else if (reading) action = '刷新 ↻';
+    if (isLoading) {
+        actionLabel = '查询中';
+        actionIcon = '↻';
+    } else if (hasError) {
+        actionLabel = '重试';
+        actionIcon = '↻';
+    } else if (reading) {
+        actionLabel = '刷新';
+        actionIcon = '↻';
+    }
 
     return (
         <aside
             ref={visibility.ref}
-            className={`weather-dock shell${pageHidden ? ' is-page-hidden' : ''}${visibility.visible ? ' is-in-view' : ''}${isLoading ? ' is-loading' : ''}`}
+            className={`weather-dock shell${pageHidden ? ' is-page-hidden' : ''}${visibility.visible ? ' is-in-view' : ''}${isLoading ? ' is-loading' : ''}${hasError ? ' is-error' : ''}`}
             data-weather-dock
-            data-weather-kind={weatherKind(code)}
+            data-weather-kind={kind}
             data-loop
             aria-label="当地天气"
         >
@@ -86,115 +89,32 @@ export function HomeWeatherHanger() {
                         : '获取当前位置的天气'
                 }
             >
+                <span className="weather-pin" aria-hidden="true" />
                 {/* 矢量原稿由项目提供，服务数据只选择图形，不参与 HTML 渲染。 */}
                 <span className="weather-art" aria-hidden="true">
-                    <WeatherArt />
+                    <WeatherArt kind={kind} />
                 </span>
                 <span className="weather-widget-copy">
                     <span className="weather-location">
                         {reading ? reading.location || reading.coordinates : '当前位置 · 尚未定位'}
                     </span>
                     <span className="weather-reading">
-                        <span>{reading ? reading.description : '看看当地天气'}</span>
-                        <span>{reading ? `${reading.temperature}°C` : ''}</span>
+                        <span className="weather-desc">
+                            {reading ? reading.description : '看看当地天气'}
+                        </span>
+                        {reading ? (
+                            <span className="weather-temp">{`${reading.temperature}°C`}</span>
+                        ) : null}
                     </span>
                 </span>
-                <small>{action}</small>
+                <small className="weather-action">
+                    <span>{actionLabel}</span>
+                    <span className="weather-action-icon" aria-hidden="true">
+                        {actionIcon}
+                    </span>
+                </small>
             </button>
             <p className="weather-status">{status}</p>
         </aside>
-    );
-}
-
-export function HomeBuddyHanger() {
-    const state = useHomeBuddy();
-    const weatherIndex = useHomeInteraction((ui) => ui.weatherIndex);
-    const pageHidden = useHomeDocumentHidden();
-    const visibility = useHomeVisibility<HTMLDivElement>();
-    const theme = useUIStore((ui) => ui.theme);
-    const prefersDark = usePrefersDark();
-    const lampOn = theme === 'dark' || (theme === 'auto' && prefersDark);
-    const [imageFailed, setImageFailed] = useState(false);
-    const expressions = [
-        state.sleeping && 'is-sleeping',
-        state.shy && 'is-shy',
-        state.waving && 'is-waving',
-        state.dizzy && 'is-dizzy',
-    ]
-        .filter(Boolean)
-        .join(' ');
-
-    return (
-        <div
-            ref={visibility.ref}
-            className={`buddy-corner ${expressions}${pageHidden ? ' is-page-hidden' : ''}${state.speaking ? ' is-speaking' : ''}${visibility.visible ? ' is-in-view' : ''}${lampOn ? ' is-lamp-on' : ''}`}
-            data-weather={weatherIndex >= 0 ? weatherIndex : undefined}
-            data-buddy-tag
-            data-loop
-        >
-            <p id="buddy-speech" data-buddy-speech aria-live="off">
-                {state.speech}
-            </p>
-            <button
-                className={`buddy ${imageFailed ? '' : 'is-chef'} ${expressions}`}
-                onClick={state.greet}
-                id="buddy"
-                data-buddy-body
-                data-cursor="点我"
-                aria-label="和小伙伴打个招呼"
-            >
-                <span className="chef-art" aria-hidden="true">
-                    <img
-                        className="chef-image chef-image-normal"
-                        data-chef-image
-                        onError={() => setImageFailed(true)}
-                        src={normalImage}
-                        width={90}
-                        height={78}
-                        alt=""
-                        draggable={false}
-                    />
-                    <img
-                        className="chef-image chef-image-sleep"
-                        data-chef-image
-                        onError={() => setImageFailed(true)}
-                        src={sleepImage}
-                        width={90}
-                        height={78}
-                        alt=""
-                        draggable={false}
-                    />
-                    <img
-                        className="chef-image chef-image-dizzy"
-                        data-chef-image
-                        onError={() => setImageFailed(true)}
-                        src={dizzyImage}
-                        width={90}
-                        height={78}
-                        alt=""
-                        draggable={false}
-                    />
-                </span>
-                <span className="chef-sleep-symbol" aria-hidden="true">
-                    Zzz…
-                </span>
-                <span className="chef-dizzy-orbit" aria-hidden="true">
-                    <i>✳</i>
-                    <i>✳</i>
-                </span>
-                <span className="chef-weather" aria-hidden="true" />
-                <span className="buddy-eye" aria-hidden="true">
-                    <i />
-                </span>
-                <span className="buddy-eye" aria-hidden="true">
-                    <i />
-                </span>
-                <span className="buddy-mouth" aria-hidden="true" />
-                <span className="buddy-lamp" aria-hidden="true" />
-                <span className="buddy-hand" aria-hidden="true">
-                    ✋
-                </span>
-            </button>
-        </div>
     );
 }
