@@ -1,6 +1,9 @@
 import { markdown } from '@codemirror/lang-markdown';
-import { Compartment, EditorState, type Extension } from '@codemirror/state';
+import { Annotation, Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+
+// 区分程序回填（如接口保存后同步）与用户手动编辑，避免 setMarkdown 误触发 onChange 写草稿。
+const externalSyncAnnotation = Annotation.define<boolean>();
 import { basicSetup } from 'codemirror';
 import { markdownSourceTheme, markdownSourceCodeBlocks } from './markdownSourceTheme';
 import { markdownCodeLanguage } from './markdownCodeLanguage';
@@ -60,7 +63,13 @@ export default function MarkdownSourceEditor({
                     EditorView.lineWrapping,
                     readOnlyCompartment.current.of([]),
                     EditorView.updateListener.of((update) => {
-                        if (update.docChanged) changeRef.current(update.state.doc.toString());
+                        if (!update.docChanged) return;
+
+                        if (update.transactions.every((tr) => tr.annotation(externalSyncAnnotation))) {
+                            return;
+                        }
+
+                        changeRef.current(update.state.doc.toString());
                     }),
                 ],
             }),
@@ -93,7 +102,10 @@ export default function MarkdownSourceEditor({
 
                 if (!view || view.state.doc.toString() === next) return;
 
-                view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } });
+                view.dispatch({
+                    changes: { from: 0, to: view.state.doc.length, insert: next },
+                    annotations: externalSyncAnnotation.of(true),
+                });
             },
         }),
         [viewRef],

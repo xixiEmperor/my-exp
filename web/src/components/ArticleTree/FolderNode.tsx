@@ -33,6 +33,11 @@ export default function FolderNode({ node, level, fromAdmin, renderChildren }: F
         setMounted(true);
     };
 
+    const onOpenFolder = () => {
+        setOpen(true);
+        setMounted(true);
+    };
+
     return (
         <DropItem enabled={fromAdmin} id={node.id} data={node}>
             <DragItem enabled={fromAdmin} id={node.id} data={node}>
@@ -43,6 +48,7 @@ export default function FolderNode({ node, level, fromAdmin, renderChildren }: F
                     open={open}
                     nodeId={node.id}
                     onClick={toggle}
+                    onOpenFolder={onOpenFolder}
                 >
                     {node.name ?? ''}
                 </TreeRow>

@@ -1,8 +1,11 @@
 import SiteIcon from '../SiteIcon/SiteIcon';
 import type { ReactNode } from 'react';
+import type { ArticleStatusMeta } from '@/utils/articleStatus';
 import style from './MDXToolbar.module.scss';
 
 interface Props {
+    // 当前文章的五种同步状态，展示在标题右侧
+    syncStatus: ArticleStatusMeta;
     // 自定义分隔符按钮由编辑器提供，工具栏只负责摆放。
     separatorButton: ReactNode;
     // 点预览，打开预览页
@@ -14,15 +17,26 @@ interface Props {
 }
 
 /** 编辑器头部的状态栏。只负责展示和把点击事件抛给父组件，自身不持有任何状态 */
-export default function MDXToolbar({ onPreview, onSaveDraft, onPublish, separatorButton }: Props) {
+export default function MDXToolbar({
+    syncStatus,
+    onPreview,
+    onSaveDraft,
+    onPublish,
+    separatorButton,
+}: Props) {
     return (
         // 这一栏吸顶，往下翻正文时预览和保存仍然点得到
         <div className={style.bar}>
             <div className={style.meta}>
                 <span className={style.label}>Markdown 源码</span>
-                {/* 本地缓存状态跟着编辑节奏走，用户能随时确认内容有没有落盘 */}
-                <span className={style.saveState} aria-live="polite">
-                    {}
+                {/* 文章同步状态跟着编辑与保存节奏实时更新，五种状态用颜色与文案区分 */}
+                <span
+                    className={style.saveState}
+                    data-state={syncStatus.code}
+                    title={syncStatus.description}
+                    aria-live="polite"
+                >
+                    {syncStatus.label}
                 </span>
             </div>
             <div className={style.toolbar}>

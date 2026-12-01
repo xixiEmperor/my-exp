@@ -54,12 +54,24 @@
                 background: currentColor;
             }
 
-            &[data-state='saving'] {
+            &[data-state='unpublished'] {
+                color: var(--muted-2);
+            }
+
+            &[data-state='draft-synced'] {
+                color: var(--purple);
+            }
+
+            &[data-state='draft-dirty'] {
                 color: var(--warn);
             }
 
-            &[data-state='saved'] {
+            &[data-state='published-synced'] {
                 color: var(--ok);
+            }
+
+            &[data-state='published-dirty'] {
+                color: color-mix(in srgb, var(--warn) 72%, var(--danger));
             }
         }
     }

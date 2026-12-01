@@ -10,11 +10,8 @@ import { createPortal } from 'react-dom';
 import SiteIcon from '../SiteIcon/SiteIcon';
 import ConfirmDialog from '../ConfirmDialog/ConfirmDialog';
 import styles from './TreeRowActions.module.scss';
-import { useArticleTree } from '@/hooks/useArticleTree';
 
 interface TreeRowActionsProps {
-    /** 当前这一行对应的节点 id，创建和删除请求都用它作为目标 */
-    nodeId: string;
     /** 当前节点的名称，删除确认框里会展示 */
     name: string;
     /** 是否是文件夹行，文件夹展示创建类菜单项，文章展示删除菜单项 */
@@ -23,21 +20,37 @@ interface TreeRowActionsProps {
     visible: boolean;
     /** 重命名的输入框和状态在行组件上，这里只负责触发 */
     onRename: () => void;
+    /** 创建文章回调 */
+    onCreateArticle: () => void;
+    /** 创建文件夹回调 */
+    onCreateFolder: () => void;
+    /** 删除文章回调 */
+    onDeleteArticle: () => void;
+    /** 删除文件夹回调 */
+    onDeleteFolder: () => void;
+    /** 各动作的请求中状态，避免重复点击触发并发请求 */
+    createArticleLoading?: boolean;
+    createFolderLoading?: boolean;
+    deleteArticleLoading?: boolean;
+    deleteFolderLoading?: boolean;
 }
 
 // 行操作托盘。悬停时每行右侧出现 ··· 按钮，点开后是纵向菜单，
-// 创建和删除直接用 useArticleTree 里的请求方法，run 的时机由这里自己控制。
+// 业务请求由父行组件传入，托盘只负责菜单显隐和删除二次确认。
 export default function TreeRowActions({
-    nodeId,
     name,
     hasArrow,
     visible,
     onRename,
+    onCreateArticle,
+    onCreateFolder,
+    onDeleteArticle,
+    onDeleteFolder,
+    createArticleLoading = false,
+    createFolderLoading = false,
+    deleteArticleLoading = false,
+    deleteFolderLoading = false,
 }: TreeRowActionsProps) {
-    // 创建和删除的请求方法与状态直接来自统一的目录树 hook，失败提示等行为保持一致
-    const { createArticleRequest, createFolderRequest, deleteArticleRequest, deleteFolderRequest } =
-        useArticleTree();
-
     const [open, setOpen] = useState<boolean>(false);
     // 正在确认删除的目标，null 表示确认框关闭
     const [confirming, setConfirming] = useState<'article' | 'folder' | null>(null);
@@ -115,24 +128,6 @@ export default function TreeRowActions({
             action();
         };
 
-    // 各菜单项对应的业务动作，run 的时机全部收在托盘内部；
-    // 删除只负责记录目标打开确认框，真正的删除在确认回调里
-    const onCreateArticle = () => {
-        createArticleRequest.run(nodeId);
-    };
-
-    const onCreateFolder = () => {
-        createFolderRequest.run(nodeId);
-    };
-
-    const onDeleteArticle = () => {
-        deleteArticleRequest.run(nodeId);
-    };
-
-    const onDeleteFolder = () => {
-        deleteFolderRequest.run(nodeId);
-    };
-
     return (
         <div ref={rootRef} className={styles.root} onClick={(e) => e.stopPropagation()}>
             <button
@@ -169,7 +164,7 @@ export default function TreeRowActions({
                                 <button
                                     className={styles.item}
                                     onClick={withClose(onCreateArticle)}
-                                    disabled={createArticleRequest.loading}
+                                    disabled={createArticleLoading}
                                 >
                                     <SiteIcon name="createFile" size={14}></SiteIcon>
                                     创建文章
@@ -177,7 +172,7 @@ export default function TreeRowActions({
                                 <button
                                     className={styles.item}
                                     onClick={withClose(onCreateFolder)}
-                                    disabled={createFolderRequest.loading}
+                                    disabled={createFolderLoading}
                                 >
                                     <SiteIcon name="createFolder" size={14}></SiteIcon>
                                     创建文件夹
@@ -190,7 +185,7 @@ export default function TreeRowActions({
                             <button
                                 className={`${styles.item} ${styles.danger}`}
                                 onClick={withClose(() => setConfirming('article'))}
-                                disabled={deleteArticleRequest.loading}
+                                disabled={deleteArticleLoading}
                             >
                                 <SiteIcon name="delete" size={14}></SiteIcon>
                                 删除文章
@@ -202,7 +197,7 @@ export default function TreeRowActions({
                             <button
                                 className={`${styles.item} ${styles.danger}`}
                                 onClick={withClose(() => setConfirming('folder'))}
-                                disabled={deleteFolderRequest.loading}
+                                disabled={deleteFolderLoading}
                             >
                                 <SiteIcon name="delete" size={14}></SiteIcon>
                                 删除文件夹

@@ -3,11 +3,16 @@ import { immer } from 'zustand/middleware/immer';
 import { devtools } from 'zustand/middleware';
 import type { Article } from '@/types/articles';
 import type { Folder, FolderStatus } from '@/types/folders';
-import type { TreeNode } from '@/types/article-tree';
+import type { NodeType, TreeNode } from '@/types/article-tree';
 
 interface Options {
     status?: FolderStatus;
     folderName?: string;
+}
+
+export interface RenamingTarget {
+    id: string;
+    type: NodeType;
 }
 
 interface ArticlesStoreState {
@@ -15,7 +20,13 @@ interface ArticlesStoreState {
     articles: Record<string, Article>;
     /** 文件夹实体映射 */
     folders: Record<string, Folder>;
+    /** 目录树中当前处于重命名状态的节点，同一时间只允许一个节点重命名 */
+    renamingTarget: RenamingTarget | null;
 
+    /** 设置当前处于重命名状态的节点 */
+    setRenamingTarget: (target: RenamingTarget | null) => void;
+    /** 仅当目标仍是指定节点时退出重命名，避免误清刚切换过去的新目标 */
+    clearRenamingTarget: (id: string, type: NodeType) => void;
     /** 文章详情写入缓存 */
     setArticle: (id: string, article: Article) => void;
     /** 文件夹映射更新 */
@@ -44,6 +55,7 @@ export const useArticlesStore = create<ArticlesStoreState>()(
     devtools(
         immer((set) => ({
             articles: {},
+            renamingTarget: null,
             // 根文件夹是个虚拟节点，页面一进来就能拿它发起第一层查询，不用等后端单独返回
             folders: {
                 root: {
@@ -53,6 +65,20 @@ export const useArticlesStore = create<ArticlesStoreState>()(
                     children: [],
                     status: 'idle',
                 },
+            },
+
+            setRenamingTarget: (target) => {
+                set((state) => {
+                    state.renamingTarget = target;
+                });
+            },
+
+            clearRenamingTarget: (id, type) => {
+                set((state) => {
+                    if (state.renamingTarget?.id === id && state.renamingTarget?.type === type) {
+                        state.renamingTarget = null;
+                    }
+                });
             },
 
             setArticle: (id, article) => {
@@ -171,6 +197,13 @@ export const useArticlesStore = create<ArticlesStoreState>()(
                     // 详情缓存里有就删掉，避免留下已经不存在的文章
                     delete state.articles[id];
 
+                    if (
+                        state.renamingTarget?.type === 'article' &&
+                        state.renamingTarget.id === id
+                    ) {
+                        state.renamingTarget = null;
+                    }
+
                     // 文章只属于一个文件夹，优先用实体上的 folder_id 反查父目录
                     let parentId: string | null;
 
@@ -235,6 +268,18 @@ export const useArticlesStore = create<ArticlesStoreState>()(
                     articleIds.forEach((articleId) => {
                         delete state.articles[articleId];
                     });
+
+                    // 如果正在重命名的节点恰好在被删子树里，同步退出重命名
+                    if (
+                        state.renamingTarget &&
+                        ((state.renamingTarget.type === 'folder' &&
+                            (state.renamingTarget.id === id ||
+                                folderIds.includes(state.renamingTarget.id))) ||
+                            (state.renamingTarget.type === 'article' &&
+                                articleIds.includes(state.renamingTarget.id)))
+                    ) {
+                        state.renamingTarget = null;
+                    }
 
                     // 最后去父目录里移除这个文件夹节点
                     parent.children = parent.children.filter(

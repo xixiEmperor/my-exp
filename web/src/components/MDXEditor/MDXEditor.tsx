@@ -17,6 +17,7 @@ import { useArticlePreview } from '@/hooks/useArticlePreview';
 import { useArticles } from '@/hooks/useArticles';
 import { useArticlesStore } from '@/stores/articles';
 import { initDB, getByArticleId } from '@/utils/idb';
+import { resolveArticleSyncStatus } from '@/utils/articleStatus';
 import style from './MDXEditor.module.scss';
 
 /** 保存动作的类型：草稿只有自己可见，正文对所有人可见 */
@@ -37,12 +38,36 @@ export default function MDWriteComponent({ article }: Props) {
     const sourceExtensions = useMemo(() => articleSeparatorExtensions(sourceViewRef), []);
     const normalizedContent = normalizeArticleSeparator(content);
 
+    // 订阅数据库里的真实文章实体，用来对比本地草稿和数据库正文是否有差异
+    const serverArticle = useArticlesStore((state) => state.articles[articleId]) ?? article;
+    const normalizedServerContent = normalizeArticleSeparator(serverArticle.content ?? '');
+
     // 草稿状态和本地缓存读写都交给 hook，组件这边只关心预览和保存交互
-    const { draft, handleChange, saveNow } = useDraft({
+    const { draft, handleChange, saveNow, syncSavedContent } = useDraft({
         articleId,
         content: normalizedContent,
+        serverContent: normalizedServerContent,
         mdRef,
     });
+
+    // 根据数据库状态与当前编辑内容实时推导五种文章状态
+    const syncStatus = useMemo(
+        () =>
+            resolveArticleSyncStatus({
+                status: serverArticle.status,
+                createdAt: serverArticle.created_at,
+                lastModifiedAt: serverArticle.last_modified_at,
+                serverContent: normalizedServerContent,
+                currentContent: draft,
+            }),
+        [
+            serverArticle.status,
+            serverArticle.created_at,
+            serverArticle.last_modified_at,
+            normalizedServerContent,
+            draft,
+        ],
+    );
     const { updateArticleRequest } = useArticles();
     const { previewOpen, previewLoading, previewContent, openPreview, closePreview } =
         useArticlePreview();
@@ -91,14 +116,14 @@ export default function MDWriteComponent({ article }: Props) {
         );
 
         try {
-            // 1. 保存动作跳过节流，点击之后立即落进本地缓存
-            saveNow();
+            // 1. 保存动作跳过节流，点击之后立即落进本地缓存，并拿到编辑器最新原文
+            const latestContent = saveNow();
 
             // 2. 构造请求的 FormData
             // 2.1 基础信息
             const formData = new FormData();
             formData.append('id', articleId);
-            formData.append('content', draft);
+            formData.append('content', latestContent);
             formData.append('status', pendingSave);
 
             // 2.2 图片数据
@@ -118,9 +143,11 @@ export default function MDWriteComponent({ article }: Props) {
 
             toast.success('保存成功');
 
-            // 接口回填时同样保证全文只有一个分隔符。
-            mdRef.current?.setMarkdown(
-                normalizeArticleSeparator(useArticlesStore.getState().articles[articleId].content),
+            // 接口回填时统一规范换行符与分隔符，并直接同步草稿基准，不触发二次落盘
+            syncSavedContent(
+                normalizeArticleSeparator(
+                    useArticlesStore.getState().articles[articleId]?.content ?? savedArticle.content,
+                ),
             );
         } finally {
             // 成功、失败和提前返回都走这里，避免 loading 提示一直挂在页面上
@@ -134,6 +161,7 @@ export default function MDWriteComponent({ article }: Props) {
             <div className={style.wrap}>
                 {/* 状态栏只管展示，具体动作回调给下面的保存流程 */}
                 <MDXToolbar
+                    syncStatus={syncStatus}
                     separatorButton={
                         <InsertArticleSeparator
                             viewRef={sourceViewRef}
@@ -187,10 +215,11 @@ export default function MDWriteComponent({ article }: Props) {
                     onJump={handleTocJump}
                     footer={
                         <ArticleMeta
-                            createdAt={article.created_at}
-                            lastModifiedAt={article.last_modified_at}
-                            views={article.views}
-                            status={article.status}
+                            createdAt={serverArticle.created_at}
+                            lastModifiedAt={serverArticle.last_modified_at}
+                            views={serverArticle.views}
+                            status={serverArticle.status}
+                            syncStatus={syncStatus}
                         />
                     }
                 />

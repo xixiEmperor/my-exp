@@ -1,5 +1,6 @@
 import SiteIcon, { type IconName } from '../SiteIcon/SiteIcon';
 import { formatDate } from '@/utils/date';
+import type { ArticleStatusMeta } from '@/utils/articleStatus';
 import styles from './ArticleMeta.module.scss';
 
 interface Props {
@@ -13,6 +14,8 @@ interface Props {
     className?: string;
     // 后台传入状态，前台不展示此项。
     status?: 'published' | 'draft';
+    // 后台传入的五种文章同步状态，优先于旧的 status 展示
+    syncStatus?: ArticleStatusMeta;
 }
 
 const countFormatter = new Intl.NumberFormat('zh-CN');
@@ -24,9 +27,16 @@ export default function ArticleMeta({
     views,
     className,
     status,
+    syncStatus,
 }: Props) {
     // 结构相同的三行数据交给数组驱动，后续增加字段只需要补一条记录
-    const items: Array<{ label: string; icon: IconName; value: string }> = [
+    const items: Array<{
+        label: string;
+        icon: IconName;
+        value: string;
+        stateCode?: ArticleStatusMeta['code'];
+        title?: string;
+    }> = [
         { label: '创建时间', icon: 'clock', value: formatDate(createdAt) },
         { label: '最后修改', icon: 'renameFile', value: formatDate(lastModifiedAt) },
         {
@@ -36,16 +46,23 @@ export default function ArticleMeta({
         },
     ];
 
-    // 使用原始时间判断正文是否已经保存到数据库。
-    if (status) {
+    if (syncStatus) {
+        items.unshift({
+            label: '文章状态',
+            icon: 'renameFile',
+            value: syncStatus.label,
+            stateCode: syncStatus.code,
+            title: syncStatus.description,
+        });
+    } else if (status) {
+        // 兼容仅传 status 的调用方，使用原始时间判断正文是否已经保存到数据库。
         const createdTime = new Date(createdAt).getTime();
         const modifiedTime = new Date(lastModifiedAt).getTime();
 
-        // 未保存的文章优先显示未发布，其余按接口状态展示。
-        let stateLabel = status === 'published' ? '正文' : '草稿';
+        let stateLabel = status === 'published' ? '已发布正文 · 无更新' : '数据库草稿 · 无更新';
 
         if (Number.isFinite(createdTime) && createdTime === modifiedTime) {
-            stateLabel = '未发布';
+            stateLabel = '未发布到数据库';
         }
 
         items.unshift({
@@ -68,7 +85,13 @@ export default function ArticleMeta({
                             <SiteIcon name={item.icon} size={13} />
                             <span>{item.label}</span>
                         </dt>
-                        <dd className={styles.value}>{item.value}</dd>
+                        <dd
+                            className={item.stateCode ? `${styles.value} ${styles.statusValue}` : styles.value}
+                            data-state={item.stateCode}
+                            title={item.title}
+                        >
+                            {item.value}
+                        </dd>
                     </div>
                 ))}
             </dl>

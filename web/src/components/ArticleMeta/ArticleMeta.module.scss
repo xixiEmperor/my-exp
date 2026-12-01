@@ -57,3 +57,40 @@
     text-align: left;
     overflow-wrap: normal;
 }
+
+/* 后台文章同步状态带语义色点，与编辑器顶栏保持一致。 */
+.statusValue {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+
+    &::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        flex: none;
+        background: currentColor;
+    }
+
+    &[data-state='unpublished'] {
+        color: var(--muted-2);
+    }
+
+    &[data-state='draft-synced'] {
+        color: var(--purple);
+    }
+
+    &[data-state='draft-dirty'] {
+        color: var(--warn);
+    }
+
+    &[data-state='published-synced'] {
+        color: var(--ok);
+    }
+
+    &[data-state='published-dirty'] {
+        color: color-mix(in srgb, var(--warn) 72%, var(--danger));
+    }
+}

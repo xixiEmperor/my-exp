@@ -2,13 +2,16 @@ import {
     type FocusEventHandler,
     type KeyboardEvent,
     type ReactNode,
-    useMemo,
+    useEffect,
+    useRef,
     useState,
 } from 'react';
 import SiteIcon from '../SiteIcon/SiteIcon';
 import TreeRowActions from './TreeRowActions';
 import styles from './ArticleTree.module.scss';
 import { useArticleTree } from '@/hooks/useArticleTree';
+import { useArticlesStore } from '@/stores/articles';
+import type { NodeType } from '@/types/article-tree';
 import { useParams } from 'react-router-dom';
 
 /** 每往下一层增加的缩进距离 */
@@ -31,6 +34,8 @@ interface TreeRowProps {
     fromAdmin: boolean;
     /** 当前这一行对应的节点 id，文件夹行同时用作新建文章、新建文件夹的目标目录 */
     nodeId: string;
+    /** 展开父文件夹节点的回调 */
+    onOpenFolder?: () => void;
 }
 
 // 文件夹行和文件行共用的外壳，缩进计算和箭头占位只在这里维护一份
@@ -42,16 +47,47 @@ export default function TreeRow({
     open = false,
     children,
     nodeId,
+    onOpenFolder,
 }: TreeRowProps) {
+    // 创建、删除和重命名的请求方法统一来自一次 useArticleTree() 调用，避免重复订阅和重复实例化 hook
+    const {
+        createArticleRequest,
+        createFolderRequest,
+        deleteArticleRequest,
+        deleteFolderRequest,
+        renameArticleRequest,
+        renameFolderRequest,
+    } = useArticleTree();
+
     const { id } = useParams();
 
+    const nodeType: NodeType = hasArrow ? 'folder' : 'article';
     const [mouseIn, setMouseIn] = useState<boolean>(false);
-    const [renaming, setRenaming] = useState<boolean>(false);
-
-    const { renameArticleRequest, renameFolderRequest } = useArticleTree();
+    // 仅订阅当前节点是否正在重命名的布尔值，切换目标时只有受影响的行会重渲染
+    const renaming = useArticlesStore(
+        (state) => state.renamingTarget?.id === nodeId && state.renamingTarget?.type === nodeType,
+    );
+    const inputRef = useRef<HTMLInputElement>(null);
 
     /** 显示中的节点名称，输入框的初始值和改名比较都用它 */
     const currentName = children?.toString() ?? '';
+
+    // 进入重命名时主动聚焦并全选，兼容新建子节点在父目录展开动画中挂载的场景
+    useEffect(() => {
+        if (!renaming) {
+            return;
+        }
+
+        const input = inputRef.current;
+
+        if (!input) {
+            return;
+        }
+
+        input.scrollIntoView({ block: 'nearest' });
+        input.focus();
+        input.select();
+    }, [renaming]);
 
     const onEnter = () => {
         setMouseIn(true);
@@ -63,7 +99,7 @@ export default function TreeRow({
 
     /** 重命名的输入框和提交逻辑都在行上，托盘只需要一个开关 */
     const onRenameStart = () => {
-        setRenaming(true);
+        useArticlesStore.getState().setRenamingTarget({ id: nodeId, type: nodeType });
     };
 
     /** 输入框失焦时提交重命名，空名称或没有改动就放弃本次操作 */
@@ -71,7 +107,7 @@ export default function TreeRow({
         // 去掉首尾空白，和后端的名称校验保持一致
         const nextName = e.currentTarget.value.trim();
 
-        setRenaming(false);
+        useArticlesStore.getState().clearRenamingTarget(nodeId, nodeType);
 
         if (!nextName || nextName === currentName) {
             return;
@@ -97,6 +133,31 @@ export default function TreeRow({
         }
     };
 
+    // 新建成功后展开目标文件夹，新建子节点会由 store 中的 renamingTarget 自动进入重命名状态
+    const onCreateArticle = async () => {
+        const created = await createArticleRequest.run(nodeId);
+
+        if (created) {
+            onOpenFolder?.();
+        }
+    };
+
+    const onCreateFolder = async () => {
+        const created = await createFolderRequest.run(nodeId);
+
+        if (created) {
+            onOpenFolder?.();
+        }
+    };
+
+    const onDeleteArticle = () => {
+        void deleteArticleRequest.run(nodeId);
+    };
+
+    const onDeleteFolder = () => {
+        void deleteFolderRequest.run(nodeId);
+    };
+
     return (
         <div
             className={`${styles['tree-row']} ${id === nodeId ? styles['tree-open'] : ''}`}
@@ -115,6 +176,7 @@ export default function TreeRow({
                 <SiteIcon name={hasArrow ? 'folder' : 'file'} size={14}></SiteIcon>
                 {renaming ? (
                     <input
+                        ref={inputRef}
                         aria-label={hasArrow ? '重命名文件夹' : '重命名文章'}
                         onFocus={(event) => event.currentTarget.select()}
                         onClick={(event) => event.stopPropagation()}
@@ -134,11 +196,18 @@ export default function TreeRow({
                 组件常驻挂载，触发按钮靠 visible 控制显隐，托盘展开后移出行的过程中菜单不能消失 */}
             {fromAdmin && !renaming && (
                 <TreeRowActions
-                    nodeId={nodeId}
                     name={currentName}
                     hasArrow={hasArrow}
                     visible={mouseIn}
                     onRename={onRenameStart}
+                    onCreateArticle={() => void onCreateArticle()}
+                    onCreateFolder={() => void onCreateFolder()}
+                    onDeleteArticle={onDeleteArticle}
+                    onDeleteFolder={onDeleteFolder}
+                    createArticleLoading={createArticleRequest.loading}
+                    createFolderLoading={createFolderRequest.loading}
+                    deleteArticleLoading={deleteArticleRequest.loading}
+                    deleteFolderLoading={deleteFolderRequest.loading}
                 ></TreeRowActions>
             )}
         </div>

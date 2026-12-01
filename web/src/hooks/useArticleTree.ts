@@ -59,7 +59,7 @@ async function createArticleNode(folderId: string) {
     // 1. 携带请求体参数向后端发送请求
     const article = await createArticle(folderId);
 
-    const { setArticle, appendCreatedNode } = useArticlesStore.getState();
+    const { setArticle, appendCreatedNode, setRenamingTarget } = useArticlesStore.getState();
 
     // 详情写进 zustand 缓存，创建完马上点开就能直接命中
     setArticle(article.id, article);
@@ -72,6 +72,9 @@ async function createArticleNode(folderId: string) {
         type: 'article',
     });
 
+    // 新建节点挂进目录树后立即进入重命名状态（根目录工具栏和文件夹菜单共用这一入口）
+    setRenamingTarget({ id: article.id, type: 'article' });
+
     return article;
 }
 
@@ -79,11 +82,14 @@ async function createArticleNode(folderId: string) {
 async function createFolderNode(parentId: string) {
     const folder = await createFolder(parentId);
 
-    const { initFolder, appendCreatedNode } = useArticlesStore.getState();
+    const { initFolder, appendCreatedNode, setRenamingTarget } = useArticlesStore.getState();
 
     // 新文件夹保持 idle，展开时再查询其完整内容。
     initFolder(folder.id, folder.name, folder.parentId);
     appendCreatedNode(folder.parentId ?? 'root', { ...folder, type: 'folder' });
+
+    // 新建文件夹后立即进入重命名状态
+    setRenamingTarget({ id: folder.id, type: 'folder' });
 
     return folder;
 }
