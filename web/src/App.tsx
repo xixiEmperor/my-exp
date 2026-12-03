@@ -5,6 +5,7 @@ import SiteFooter from './components/SiteFooter/SiteFooter';
 import LoginPanel from './components/LoginPanel/LoginPanel';
 import ConfirmDialog from './components/ConfirmDialog/ConfirmDialog';
 import Toast from './components/Toast/Toast';
+import NailongMascot from './components/NailongMascot/NailongMascot';
 import { PageSuspense } from './components/PageLoader/PageLoader';
 import { useSiteShell } from './hooks/useSiteShell';
 import { useTheme } from './hooks/useTheme';
@@ -106,6 +107,9 @@ export default function App() {
 
             {/* 提示条挂在壳层最外层，任何页面和浮层里都能触发。 */}
             <Toast />
+
+            {/* 左下角常驻呆猫八条 Live2D 看板娘，支持视线跟随与部位点击互动。 */}
+            <NailongMascot />
         </div>
     );
 }

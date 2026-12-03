@@ -50,8 +50,7 @@ export default function DemoEditDialog({ demo, onClose }: DemoEditDialogProps) {
 
         // 1. 整理说明与标签：空字符串转为 null，过滤空白标签。
         const trimmedDesc = values.description?.trim() ?? '';
-        const tags =
-            values.tags?.map((item) => item.trim()).filter(Boolean) ?? [];
+        const tags = values.tags?.map((item) => item.trim()).filter(Boolean) ?? [];
 
         // 2. 提交更新请求，成功后提示并关闭模态框。
         const updated = await editDemoResource(demo.id, {
@@ -187,7 +186,9 @@ export default function DemoEditDialog({ demo, onClose }: DemoEditDialogProps) {
 
                     <Form.Item label="排除规则">
                         <Input.TextArea
-                            value={demo.exclude_paths?.length ? demo.exclude_paths.join('\n') : '无'}
+                            value={
+                                demo.exclude_paths?.length ? demo.exclude_paths.join('\n') : '无'
+                            }
                             readOnly
                             autoSize={{ minRows: 2, maxRows: 5 }}
                         />
