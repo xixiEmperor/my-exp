@@ -25,16 +25,18 @@ func NewFoldersService(folderRepo *repository.FoldersRepo) *FoldersService {
 	return &FoldersService{folderRepo: folderRepo}
 }
 
-// FindPrivateParent 从自己开始自底向上查找是否有非 published 状态的文件夹，找到则返回 true。
-func (s *FoldersService) FindPrivateParent(c context.Context, id *string) (bool, error) {
+// FindAncestorChain 自底向上查找祖先文件夹链路（返回自顶向下的 id 列表）并判断链路上是否存在非 published 或缺失目录。
+func (s *FoldersService) FindAncestorChain(c context.Context, id *string) ([]string, bool, error) {
 	visited := make(map[string]struct{})
+	var reversed []string
+	hasPrivate := false
 	cur := id
 
-	// 当 cur 为 nil 时说明已到达根节点，根节点恒为公开，直接放行。
+	// 当 cur 为 nil 时说明已到达根节点，根节点恒为公开，直接结束。
 	for cur != nil {
 		// 1. 如果当前节点被遍历过，说明成环了
 		if _, seen := visited[*cur]; seen {
-			return false, fmt.Errorf("文件夹父级关系存在循环: %s", *cur)
+			return nil, false, fmt.Errorf("文件夹父级关系存在循环: %s", *cur)
 		}
 		// 2. 记录当前节点
 		visited[*cur] = struct{}{}
@@ -42,22 +44,35 @@ func (s *FoldersService) FindPrivateParent(c context.Context, id *string) (bool,
 		// 3. 找到当前文件夹节点的相关信息
 		node, err := s.folderRepo.FindFolderByID(c, *cur)
 		if err != nil {
-			// 目标目录或祖先目录不存在时视为不可访问
+			// 目标目录或祖先目录不存在时视为不可访问，并结束向上追溯
 			if errors.Is(err, repository.ErrFolderNotFound) {
-				return true, nil
+				hasPrivate = true
+				break
 			}
-			// 其他查询错误在此放行，但错误上抛，交给上游处理
-			return false, err
+			// 其他查询错误上抛，交给上游处理
+			return nil, false, err
 		}
 		if node.Status != "published" {
-			return true, nil
+			hasPrivate = true
 		}
+		reversed = append(reversed, node.ID)
 
 		// 更新节点指针，用于下一轮循环查找
 		cur = node.ParentID
 	}
 
-	return false, nil
+	// 反转为自顶向下的顺序，方便前端从根开始逐层展开目录树。
+	for i, j := 0, len(reversed)-1; i < j; i, j = i+1, j-1 {
+		reversed[i], reversed[j] = reversed[j], reversed[i]
+	}
+
+	return reversed, hasPrivate, nil
+}
+
+// FindPrivateParent 从自己开始自底向上查找是否有非 published 状态的文件夹，找到则返回 true。
+func (s *FoldersService) FindPrivateParent(c context.Context, id *string) (bool, error) {
+	_, hasPrivate, err := s.FindAncestorChain(c, id)
+	return hasPrivate, err
 }
 
 // GetChildren 查询指定父目录的子文件夹，返回独立的文件夹响应。

@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+    useEffect,
+    useId,
+    useRef,
+    useState,
+    useSyncExternalStore,
+    type CSSProperties,
+    type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import SiteIcon from '../SiteIcon/SiteIcon';
@@ -23,11 +31,13 @@ export interface SidebarProps {
     children: ReactNode;
     /** 外层补充类名，方便调用方微调宽度或间距 */
     className?: string;
+    /** 外层补充内联样式，可用于注入动态 CSS 变量 */
+    style?: CSSProperties;
 }
 
 // 通用左右两栏布局。左侧固定宽度并吸顶，上下两段各管各的：
 // 上半部分由内容撑开，下半部分吃掉剩余高度并独立滚动，右侧是页面主体。
-export default function Sidebar({ top, bottom, children, className }: SidebarProps) {
+export default function Sidebar({ top, bottom, children, className, style }: SidebarProps) {
     const location = useLocation();
     const dialogId = useId();
     const dialogRef = useRef<HTMLDialogElement>(null);
@@ -88,7 +98,7 @@ export default function Sidebar({ top, bottom, children, className }: SidebarPro
     );
 
     return (
-        <div className={layoutClassName}>
+        <div className={layoutClassName} style={style}>
             {isMobile ? (
                 <dialog
                     ref={dialogRef}

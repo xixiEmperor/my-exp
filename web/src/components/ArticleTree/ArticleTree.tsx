@@ -11,6 +11,10 @@ export interface ArticleTreeProps {
     data: TreeData;
     /** 当前文件列表是否是在后台渲染 */
     fromAdmin?: boolean;
+    /** 需要自动展开的文件夹 id 列表（如当前阅读文章的祖先文件夹链路） */
+    autoExpandIds?: string[];
+    /** 当前路由选中的文章 id，切换文章时重新触发对应父目录的自动展开 */
+    activeArticleId?: string;
     /** 文件夹展开时触发，由接入侧在里面调用 find(id) 并返回子节点 */
     onFolderClick?: (node: TreeNode) => Array<TreeNode>;
     /** 任意层级的文章被点击时触发 */
@@ -20,6 +24,8 @@ export interface ArticleTreeProps {
 export default function ArticleTree({
     data,
     fromAdmin = false,
+    autoExpandIds,
+    activeArticleId,
     onFolderClick,
     onArticleClick,
 }: ArticleTreeProps) {
@@ -32,6 +38,8 @@ export default function ArticleTree({
                         node={node}
                         fromAdmin={fromAdmin}
                         level={0}
+                        autoExpandIds={autoExpandIds}
+                        activeArticleId={activeArticleId}
                         onFolderClick={onFolderClick}
                         onArticleClick={onArticleClick}
                     />

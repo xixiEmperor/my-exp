@@ -2,6 +2,11 @@ import { create } from 'zustand';
 import { readStoredTheme, type ThemePreference } from '../config/theme';
 import { readStoredCursor, type CursorPreference } from '../config/cursor';
 import { readStoredHomeAccent, type HomeAccent } from '../config/homeAccent';
+import {
+    clampReadingWidth,
+    readStoredReadingWidth,
+    saveReadingWidth,
+} from '../config/readingWidth';
 import { immer } from 'zustand/middleware/immer';
 import { devtools } from 'zustand/middleware';
 
@@ -12,6 +17,7 @@ interface UiState {
     theme: ThemePreference;
     cursor: CursorPreference;
     homeAccent: HomeAccent;
+    readingWidth: number;
     toggleMenu: () => void;
     closeMenu: () => void;
     openLogin: () => void;
@@ -20,6 +26,7 @@ interface UiState {
     setTheme: (theme: ThemePreference) => void;
     setCursor: (cursor: CursorPreference) => void;
     setHomeAccent: (accent: HomeAccent) => void;
+    setReadingWidth: (width: number) => void;
 }
 
 export const useUIStore = create<UiState>()(
@@ -34,6 +41,7 @@ export const useUIStore = create<UiState>()(
             // 光标皮肤同理，classic 和 new 两套之间的切换不走主题状态。
             cursor: readStoredCursor(),
             homeAccent: readStoredHomeAccent(),
+            readingWidth: readStoredReadingWidth(),
 
             toggleMenu: () => {
                 set((state) => ({ menuOpen: !state.menuOpen }));
@@ -65,6 +73,12 @@ export const useUIStore = create<UiState>()(
             },
             setHomeAccent: (homeAccent) => {
                 set({ homeAccent });
+            },
+
+            setReadingWidth: (width) => {
+                const clamped = clampReadingWidth(width);
+                saveReadingWidth(clamped);
+                set({ readingWidth: clamped });
             },
         })),
     ),

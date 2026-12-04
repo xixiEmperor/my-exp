@@ -10,6 +10,8 @@ interface Props {
     lastModifiedAt: Date | string;
     /** 文章浏览量 */
     views: number;
+    /** 是否展示创建时间，后台编辑页默认展示，前台阅读页可以隐藏 */
+    showCreatedAt?: boolean;
     // 正文底部可以补充排版类名，编辑页的窄侧栏继续使用默认样式。
     className?: string;
     // 后台传入状态，前台不展示此项。
@@ -25,11 +27,12 @@ export default function ArticleMeta({
     createdAt,
     lastModifiedAt,
     views,
+    showCreatedAt = true,
     className,
     status,
     syncStatus,
 }: Props) {
-    // 结构相同的三行数据交给数组驱动，后续增加字段只需要补一条记录
+    // 结构相同的几行数据交给数组驱动，后续增加字段只需要补一条记录
     const items: Array<{
         label: string;
         icon: IconName;
@@ -37,7 +40,7 @@ export default function ArticleMeta({
         stateCode?: ArticleStatusMeta['code'];
         title?: string;
     }> = [
-        { label: '创建时间', icon: 'clock', value: formatDate(createdAt) },
+        ...(showCreatedAt ? [{ label: '创建时间', icon: 'clock' as IconName, value: formatDate(createdAt) }] : []),
         { label: '最后修改', icon: 'renameFile', value: formatDate(lastModifiedAt) },
         {
             label: '浏览量',

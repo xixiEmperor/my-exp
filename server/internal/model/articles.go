@@ -37,12 +37,14 @@ type ArticlesBasis struct {
 
 type ArticlesDetail struct {
 	ArticlesBasis
-	Content string `gorm:"column:content" json:"content"` // 正文
+	Content    string   `gorm:"column:content" json:"content"`               // 正文
+	FolderPath []string `gorm:"-"              json:"folder_path,omitempty"` // 祖先文件夹 id 链路（自顶向下），供前端展开目录树
 }
 
 type ArticlesPreview struct {
 	ArticlesBasis
 	Preview *string `gorm:"column:preview" json:"preview"` // 游客可读的预览部分，nil 表示未设置
+	Content string  `gorm:"column:content" json:"-"`       // 仅用于判断是否含分隔符，不返回给游客
 }
 
 // 这一段叫做密封接口，本质上是在实现 TS 中的联合类型

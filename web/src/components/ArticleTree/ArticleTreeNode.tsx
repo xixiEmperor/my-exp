@@ -9,6 +9,10 @@ export interface ArticleTreeNodeProps {
     level: number;
     /** 当前文件列表是否是在后台渲染 */
     fromAdmin: boolean;
+    /** 需要自动展开的文件夹 id 列表 */
+    autoExpandIds?: string[];
+    /** 当前路由选中的文章 id */
+    activeArticleId?: string;
     /** 文件夹展开时触发，返回该文件夹的子节点 */
     onFolderClick?: (node: FolderNodeData) => Array<FolderNodeData>;
     /** 文章被点击时的回调，会随递归一直往下传 */
@@ -24,6 +28,8 @@ export default function ArticleTreeNode({
     node,
     level,
     fromAdmin,
+    autoExpandIds,
+    activeArticleId,
     onFolderClick,
     onArticleClick,
 }: ArticleTreeNodeProps) {
@@ -36,6 +42,8 @@ export default function ArticleTreeNode({
                     node={node}
                     level={level}
                     fromAdmin={fromAdmin}
+                    autoExpandIds={autoExpandIds}
+                    activeArticleId={activeArticleId}
                     renderChildren={() =>
                         // 回调没传时当作空文件夹处理，避免展开时直接报错
                         (onFolderClick?.(node) ?? []).map((child) => (
@@ -44,6 +52,8 @@ export default function ArticleTreeNode({
                                 node={child}
                                 fromAdmin={fromAdmin}
                                 level={level + 1}
+                                autoExpandIds={autoExpandIds}
+                                activeArticleId={activeArticleId}
                                 onFolderClick={onFolderClick}
                                 onArticleClick={onArticleClick}
                             />

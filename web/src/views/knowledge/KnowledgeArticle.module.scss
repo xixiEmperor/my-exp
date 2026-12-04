@@ -1,8 +1,7 @@
-/* 前台阅读页容器。左侧目录由 Sidebar 负责，这里只给右侧正文留上下空白 */
+/* 前台阅读页容器。PC 端顶部留白放在正文列与右侧目录内，让左侧拖拽手柄从顶部无缝贴合侧栏右边框 */
 .page {
     min-width: 0;
-    // 底部留白交给正文列里的页脚，目录所在的网格也能一直延伸到底。
-    padding: 32px 0 0;
+    padding: 0;
 }
 
 /* 文章加载态容器：去掉顶部内边距，让满屏空状态刚好贴合首屏高度而不产生多余滚动 */
@@ -10,18 +9,18 @@
     min-width: 0;
 }
 
-/* 正文在左，目录在右。目录列宽度固定，正文吃掉剩下的空间 */
+/* 正文在左，目录在右。列间距转为正文列左右内边距，使左右拖拽手柄贴合列边界 */
 .reading {
     display: grid;
     // 右侧栏加宽到 240px，给目录标题和文章信息留出更多横向空间。
-    grid-template-columns: minmax(0, 720px) 240px;
-    justify-content: space-between;
+    grid-template-columns: minmax(0, 1fr) 240px;
     align-items: start;
-    gap: 40px;
+    gap: 0;
 
     // 文章页沿用侧栏的 900px 移动断点，较窄的 PC 屏幕也把信息留在右侧目录下。
     > :global([data-article-toc]) {
         position: sticky;
+        margin-top: 32px;
         max-height: calc(100vh - var(--header) - 64px);
         overflow: hidden;
 
@@ -31,9 +30,21 @@
     }
 }
 
-// 正文、文章信息和页脚共用这一列，页脚的分隔线不会横跨左右目录。
+// 正文、文章信息和页脚共用这一列，PC 端用左右内边距替代列间距，使左侧手柄与目录右边框重合。
 .articleColumn {
+    position: relative;
+    width: 100%;
     min-width: 0;
+    padding: 32px 40px 0;
+
+    // 取消全局 .reader-prose 的 68ch 上限，让正文真正随调节后的列宽伸展。
+    :global(.reader-prose) {
+        max-width: 100%;
+    }
+
+    @media (max-width: 1100px) {
+        padding: 32px 32px 0;
+    }
 }
 
 // 桌面使用侧栏中的工具栏，移动端显示正文顶部的同一组件。
@@ -69,6 +80,10 @@
 
 /* 窄屏放不下右侧目录，目录组件自己会隐藏，这里同时把两列收成一列 */
 @media (max-width: 900px) {
+    .articleColumn {
+        padding: 0;
+    }
+
     .mobileFontToolbar {
         display: block;
     }

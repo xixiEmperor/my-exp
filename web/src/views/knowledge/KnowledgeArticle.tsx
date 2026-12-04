@@ -1,15 +1,16 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useParams } from 'react-router-dom';
 import MarkdownSpace from '@/components/MarkdownSpace/MarkdownSpace';
 import MarkdownToc from '@/components/MarkdownToc/MarkdownToc';
 import ArticleMeta from '@/components/ArticleMeta/ArticleMeta';
-import SiteFooter from '@/components/SiteFooter/SiteFooter';
 import EmptyState from '@/components/EmptyState/EmptyState';
 import { useArticles } from '@/hooks/useArticles';
 import { useArticlesStore } from '@/stores/articles';
 import ReadingFontToolbar, {
     DEFAULT_READING_FONT_SIZE,
 } from '@/components/ReadingFontToolbar/ReadingFontToolbar';
+import ReadingWidthToolbar from '@/components/ReadingWidthToolbar/ReadingWidthToolbar';
+import ReadingWidthHandles from '@/components/ReadingWidthHandles/ReadingWidthHandles';
 import styles from './KnowledgeArticle.module.scss';
 
 // 前台文章详情页。按路径里的文章 id 取缓存或发请求，然后用只读模式渲染 markdown。
@@ -18,6 +19,7 @@ export default function KnowledgeArticle() {
     const { findArticle } = useArticles();
     // 字号保留在阅读页中，切换文章时继续使用当前设置。
     const [fontSize, setFontSize] = useState(DEFAULT_READING_FONT_SIZE);
+    const articleColumnRef = useRef<HTMLDivElement>(null);
 
     // 订阅文章缓存，详情写回 store 之后这里会跟着重新渲染
     const articles = useArticlesStore((state) => state.articles);
@@ -53,7 +55,8 @@ export default function KnowledgeArticle() {
     return (
         <div className={styles.page}>
             <div className={styles.reading}>
-                <div className={styles.articleColumn}>
+                <div ref={articleColumnRef} className={styles.articleColumn}>
+                    <ReadingWidthHandles containerRef={articleColumnRef} />
                     {/* 移动端把同一个字号组件放在标题前，侧栏隐藏后仍然可以调整。 */}
                     <div className={styles.mobileFontToolbar}>
                         <ReadingFontToolbar fontSize={fontSize} onFontSizeChange={setFontSize} />
@@ -79,6 +82,7 @@ export default function KnowledgeArticle() {
                             createdAt={article.created_at}
                             lastModifiedAt={article.last_modified_at}
                             views={article.views}
+                            showCreatedAt={false}
                         />
                     </article>
                     {/* 页脚和末尾留白都放在正文列内，两侧目录的吸顶边界延伸到底。 */}
@@ -87,7 +91,7 @@ export default function KnowledgeArticle() {
                     </div> */}
                 </div>
 
-                {/* 目录固定在正文右侧，下方补上文章的时间信息和浏览量 */}
+                {/* 目录固定在正文右侧，下方补上字号、宽度调节与文章信息 */}
                 {/* PC 端恢复目录下方的文章信息，移动端隐藏整块右侧栏。 */}
                 <MarkdownToc
                     content={content}
@@ -97,10 +101,12 @@ export default function KnowledgeArticle() {
                                 fontSize={fontSize}
                                 onFontSizeChange={setFontSize}
                             />
+                            <ReadingWidthToolbar />
                             <ArticleMeta
                                 createdAt={article.created_at}
                                 lastModifiedAt={article.last_modified_at}
                                 views={article.views}
+                                showCreatedAt={false}
                             />
                         </>
                     }

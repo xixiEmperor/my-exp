@@ -77,8 +77,8 @@ func (s *ArticlesService) FindArticleContent(c context.Context, article_id strin
 		if err != nil {
 			return model.ArticlesPreview{}, articleNotFound(err)
 		}
-		// 非管理员需要先检查自己的祖先文件夹是否有私密文件夹，如果有则拒绝请求
-		isPrivate, err := s.folderSvc.FindPrivateParent(c, preview.FolderID)
+		// 非管理员需要先检查自己的祖先文件夹是否有私密文件夹，同时拿到祖先链路供前端展开目录树
+		folderPath, isPrivate, err := s.folderSvc.FindAncestorChain(c, preview.FolderID)
 		if err != nil {
 			return nil, err
 		}
@@ -92,9 +92,16 @@ func (s *ArticlesService) FindArticleContent(c context.Context, article_id strin
 		// 游客只有预览内容，这里统一塞进 content 字段，前端不用区分两种返回结构
 		content := ""
 		if preview.Preview != nil {
-			// 兼容旧预览字段未正确切割的情况，避免重复标记或暴露完整正文。
-			visible, _, _ := strings.Cut(*preview.Preview, cons.SplitFlag)
-			content = visible + "\n" + cons.SplitFlag + "\n"
+			// 只有文章本身包含分隔符时才向游客追加登录提示，没有分隔符的文章直接展示完整预览正文。
+			hasSeparator := strings.Contains(preview.Content, cons.SplitFlag) ||
+				strings.Contains(*preview.Preview, cons.SplitFlag)
+			if hasSeparator {
+				// 兼容旧预览字段未正确切割的情况，避免重复标记或暴露完整正文。
+				visible, _, _ := strings.Cut(*preview.Preview, cons.SplitFlag)
+				content = visible + "\n" + cons.SplitFlag + "\n"
+			} else {
+				content = *preview.Preview
+			}
 		}
 
 		// 游客通过草稿权限检查后，读取预览也计入一次阅读。
@@ -106,6 +113,7 @@ func (s *ArticlesService) FindArticleContent(c context.Context, article_id strin
 		return model.ArticlesDetail{
 			ArticlesBasis: preview.ArticlesBasis,
 			Content:       content,
+			FolderPath:    folderPath,
 		}, nil
 	}
 
@@ -115,13 +123,15 @@ func (s *ArticlesService) FindArticleContent(c context.Context, article_id strin
 		return model.ArticlesDetail{}, articleNotFound(err)
 	}
 
+	folderPath, isPrivate, err := s.folderSvc.FindAncestorChain(c, detail.FolderID)
+	if err != nil {
+		return nil, err
+	}
+	detail.FolderPath = folderPath
+
 	// 如果是非管理员，这里需要把分隔符消除后再返回内容
 	if user_info.Role != "admin" {
 		// 非管理员需要先检查自己的祖先文件夹是否有私密文件夹，如果有则拒绝请求
-		isPrivate, err := s.folderSvc.FindPrivateParent(c, detail.FolderID)
-		if err != nil {
-			return nil, err
-		}
 		if isPrivate {
 			return nil, ErrPrivateParent
 		}

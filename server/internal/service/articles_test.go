@@ -78,6 +78,40 @@ func TestFindArticleContentSeparator(t *testing.T) {
 	}
 }
 
+// TestFindArticleContentGuestWithoutSeparator 验证文章没有分隔符时，游客端不会在末尾追加分隔符登录提示。
+func TestFindArticleContentGuestWithoutSeparator(t *testing.T) {
+	sqlDB, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	db, err := gorm.Open(mysql.New(mysql.Config{Conn: sqlDB, SkipInitializeWithVersion: true}), &gorm.Config{DisableAutomaticPing: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	svc := NewArticlesService(repository.NewArticlesRepo(db), nil, NewFoldersService(repository.NewFoldersRepo(db)))
+	content := "# 普通文章\n\n全文免费可读，没有分隔符。"
+	mock.ExpectQuery("SELECT .* FROM .articles. WHERE").WithArgs("article", 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "status", "content", "preview"}).AddRow("article", "published", content, content))
+	mock.ExpectBegin()
+	mock.ExpectExec("UPDATE .articles. SET .views.=views \\+ 1 WHERE id = \\? AND .articles...deleted_at. IS NULL").
+		WithArgs("article").WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+
+	article, err := svc.FindArticleContent(context.Background(), "article")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := article.(model.ArticlesDetail).Content
+	if got != content {
+		t.Fatalf("无分隔符文章游客正文 = %q, want %q", got, content)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestFindArticleContentNoViews 验证草稿和不存在的文章不会增加阅读量。
 func TestFindArticleContentNoViews(t *testing.T) {
 	for _, role := range []string{"guest", "user", "admin"} {

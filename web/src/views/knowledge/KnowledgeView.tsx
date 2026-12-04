@@ -1,16 +1,22 @@
-import { useCallback, useEffect, useMemo } from 'react';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, type CSSProperties } from 'react';
+import { Link, Outlet, useNavigate, useParams } from 'react-router-dom';
 import Sidebar from '@/components/Sidebar/Sidebar';
 import ArticleTree from '@/components/ArticleTree/ArticleTree';
 import { useArticles } from '@/hooks/useArticles';
 import { useArticleTree } from '@/hooks/useArticleTree';
 import { useArticlesStore } from '@/stores/articles';
+import { useUIStore } from '@/stores/ui';
 import type { TreeNode } from '@/types/article-tree';
 import styles from './KnowledgeView.module.scss';
 
 // 知识库前台布局：左侧是文章目录树，右侧交给子路由渲染空状态或文章详情。
 export default function KnowledgeView() {
+    const { id: articleId } = useParams<{ id: string }>();
     const root = useArticlesStore((state) => state.folders.root);
+    const activeArticle = useArticlesStore((state) =>
+        articleId ? state.articles[articleId] : undefined,
+    );
+    const readingWidth = useUIStore((state) => state.readingWidth);
 
     // 目录和详情都复用已有的状态管理与 hook，这里只负责把两者串起来
     const { find, folderChildrenRequest } = useArticleTree();
@@ -33,6 +39,19 @@ export default function KnowledgeView() {
         [root.children],
     );
 
+    // 根据当前路由文章的祖先目录链路自动展开对应父文件夹，兼容仅有直接 folder_id 的缓存。
+    const autoExpandIds = useMemo(() => {
+        if (!activeArticle) {
+            return [];
+        }
+
+        if (activeArticle.folder_path && activeArticle.folder_path.length > 0) {
+            return activeArticle.folder_path;
+        }
+
+        return activeArticle.folder_id ? [activeArticle.folder_id] : [];
+    }, [activeArticle]);
+
     // 点击文章先让 hook 预取详情，有缓存时不会重复发请求，再跳到前台详情路由
     const handleArticleClick = useCallback(
         (node: TreeNode) => {
@@ -45,6 +64,7 @@ export default function KnowledgeView() {
     return (
         <Sidebar
             className={styles.layout}
+            style={{ '--reading-width': `${readingWidth}px` } as CSSProperties}
             top={
                 <>
                     {/* 目录标识沿用阅读 demo，让真实文章入口更容易辨认。 */}
@@ -74,6 +94,8 @@ export default function KnowledgeView() {
                     )}
                     <ArticleTree
                         data={rootNodes}
+                        autoExpandIds={autoExpandIds}
+                        activeArticleId={articleId}
                         onFolderClick={(node) => find(node.id, node.name!, node.parentId)}
                         onArticleClick={handleArticleClick}
                     />

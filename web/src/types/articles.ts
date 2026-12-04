@@ -13,6 +13,8 @@ export interface Article {
     slug: string;
     /** 文章所属文件夹 id */
     folder_id: string | null;
+    /** 祖先文件夹 id 链路（自顶向下），供阅读页自动展开目录树 */
+    folder_path?: string[];
     /** 文章创建时间 */
     created_at: Date;
     /** 文章最后更新时间 */

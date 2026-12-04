@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import styles from './ArticleTree.module.scss';
 import TreeRow from './TreeRow';
 import { useArticlesStore } from '@/stores/articles';
@@ -14,11 +14,22 @@ interface FolderNodeProps {
     level: number;
     /** 当前文件列表是否是在后台渲染 */
     fromAdmin: boolean;
+    /** 需要自动展开的文件夹 id 列表 */
+    autoExpandIds?: string[];
+    /** 当前路由选中的文章 id */
+    activeArticleId?: string;
     /** 子节点渲染函数，由 ArticleTreeNode 提供，只有展开时才会被调用 */
     renderChildren: () => ReactNode;
 }
 
-export default function FolderNode({ node, level, fromAdmin, renderChildren }: FolderNodeProps) {
+export default function FolderNode({
+    node,
+    level,
+    fromAdmin,
+    autoExpandIds,
+    activeArticleId,
+    renderChildren,
+}: FolderNodeProps) {
     const status = useArticlesStore((state) => state.folders[node.id]?.status);
     const { folderChildrenRequest } = useArticleTree();
 
@@ -27,6 +38,16 @@ export default function FolderNode({ node, level, fromAdmin, renderChildren }: F
 
     // 展开过一次之后就让子节点一直留在 DOM 里，收起时才能撑住高度做过渡动画
     const [mounted, setMounted] = useState(false);
+
+    const shouldAutoExpand = Boolean(autoExpandIds?.includes(node.id));
+
+    // 当前文件夹位于目标文章的祖先链路中时自动展开，展开后用户仍可手动折叠。
+    useEffect(() => {
+        if (shouldAutoExpand) {
+            setOpen(true);
+            setMounted(true);
+        }
+    }, [shouldAutoExpand, activeArticleId]);
 
     const toggle = () => {
         setOpen((prev) => !prev);
