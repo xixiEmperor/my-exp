@@ -24,9 +24,10 @@
         cursor: pointer;
         user-select: none;
 
-        // 鼠标移入时给出浅色背景反馈
+        // 鼠标移入时给出柔和半透明反馈，避免在光影背景上形成生硬色块
         &:hover {
             background: var(--paper-2);
+            background: color-mix(in srgb, var(--paper-2) 65%, transparent);
             color: var(--accent-deep);
         }
 
@@ -87,6 +88,7 @@
     // 文章被阅读时状态
     .tree-open {
         background: var(--paper-2);
+        background: color-mix(in srgb, var(--paper-2) 68%, transparent);
         color: var(--accent-deep);
         font-weight: 700;
     }

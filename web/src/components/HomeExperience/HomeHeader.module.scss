@@ -9,10 +9,17 @@
     --header-height: 94px;
 }
 
-// 首页头部透出底层 Three.js 3D 气象背景，同时保留轻微毛玻璃保证滚动时文字清晰。
+// 首页头部透出底层 Three.js 氛围背景；阅读页仅在桌面端透出光影，移动端保持原纯色底。
 :global(.home-page) .dock {
     background: color-mix(in srgb, var(--bg) 48%, transparent);
     backdrop-filter: blur(10px);
+}
+
+@media (min-width: 901px) {
+    :global(.reading-page) .dock {
+        background: color-mix(in srgb, var(--bg) 48%, transparent);
+        backdrop-filter: blur(10px);
+    }
 }
 
 .dock .inner {

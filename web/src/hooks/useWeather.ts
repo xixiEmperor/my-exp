@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { weatherCodes, weatherFallback } from '../constants/weather';
+import { useHomeInteraction } from '../stores/homeInteraction';
 import type { WeatherReading } from '../types/home';
 
 // 国内直连天气接口（uapis.cn）的实况返回结构。
@@ -42,16 +43,7 @@ interface WttrResponse {
     }>;
 }
 
-interface WeatherState {
-    reading: WeatherReading | null;
-    status: string;
-    isLoading: boolean;
-    hasError: boolean;
-}
-
 const updatedFormatter = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
-
-const idleStatus = '点击后才会获取当前位置与实况天气。';
 
 // 定位只在用户点击之后才申请。坐标仅用于本次天气和地名查询，不保存也不上报。
 function getPosition(): Promise<GeolocationPosition> {
@@ -291,10 +283,23 @@ async function fetchWttrFallback(latitude: number, longitude: number, signal: Ab
     };
 }
 
+function mapWmoCodeToWeatherIndex(code: number): number {
+    if ([71, 73, 75, 77, 85, 86].includes(code)) return 3;
+
+    if (code >= 51) return 2;
+
+    return code <= 1 ? 0 : 1;
+}
+
 // 天气默认只显示占位，用户主动点击才会查询，支持中国大陆直连与定位失败自动降级。
+// 查询成功后自动写入全局 store 并持久化，切换路由或刷新页面不会丢失。
 export function useWeather() {
     const mounted = useRef(false);
     const requestController = useRef<AbortController | null>(null);
+    const reading = useHomeInteraction((state) => state.weatherReading);
+    const status = useHomeInteraction((state) => state.weatherStatus);
+    const [isLoading, setIsLoading] = useState(false);
+    const [hasError, setHasError] = useState(false);
 
     useEffect(() => {
         mounted.current = true;
@@ -305,24 +310,14 @@ export function useWeather() {
         };
     }, []);
 
-    const [weather, setWeather] = useState<WeatherState>({
-        reading: null,
-        status: idleStatus,
-        isLoading: false,
-        hasError: false,
-    });
-
     const load = useCallback(async () => {
         requestController.current?.abort();
         const controller = new AbortController();
         requestController.current = controller;
 
-        setWeather((previous) => ({
-            ...previous,
-            isLoading: true,
-            hasError: false,
-            status: '正在获取当前位置与实况天气…',
-        }));
+        setIsLoading(true);
+        setHasError(false);
+        useHomeInteraction.getState().setWeatherStatus('正在获取当前位置与实况天气…');
 
         try {
             let latitude = 0;
@@ -375,25 +370,31 @@ export function useWeather() {
                 const [, symbol] = weatherCodes[weatherCode] ?? weatherFallback;
                 const resolvedCity = uapisData.city || city;
                 const resolvedDistrict = uapisData.district || district;
+                const nextReading: WeatherReading = {
+                    weatherCode,
+                    temperature: Math.round(Number(uapisData.temperature)),
+                    symbol,
+                    description: uapisData.weather,
+                    feelsLike: Math.round(Number(uapisData.feels_like ?? uapisData.temperature)),
+                    humidity: Math.round(Number(uapisData.humidity ?? 50)),
+                    windSpeed: parseWindPowerToKmh(uapisData.wind_power),
+                    location: buildLocationLabel(resolvedCity, resolvedDistrict),
+                    coordinates: formatCoordinates(latitude, longitude),
+                };
+                const nextIndex = mapWmoCodeToWeatherIndex(weatherCode);
 
-                setWeather({
-                    isLoading: false,
-                    hasError: false,
-                    status: `更新于 ${timeLabel} · 国内实况源${sourceNote}`,
-                    reading: {
-                        weatherCode,
-                        temperature: Math.round(Number(uapisData.temperature)),
-                        symbol,
-                        description: uapisData.weather,
-                        feelsLike: Math.round(
-                            Number(uapisData.feels_like ?? uapisData.temperature),
-                        ),
-                        humidity: Math.round(Number(uapisData.humidity ?? 50)),
-                        windSpeed: parseWindPowerToKmh(uapisData.wind_power),
-                        location: buildLocationLabel(resolvedCity, resolvedDistrict),
-                        coordinates: formatCoordinates(latitude, longitude),
-                    },
-                });
+                setIsLoading(false);
+                setHasError(false);
+                useHomeInteraction
+                    .getState()
+                    .setWeatherSnapshot(
+                        nextReading,
+                        `更新于 ${timeLabel} · 国内实况源${sourceNote}`,
+                        nextIndex,
+                    );
+                useHomeInteraction
+                    .getState()
+                    .react(['sunny', 'cloudy', 'rainy', 'snowy'][nextIndex]);
 
                 return;
             }
@@ -407,33 +408,43 @@ export function useWeather() {
 
             if (!mounted.current || controller.signal.aborted) return;
 
-            setWeather({
-                isLoading: false,
-                hasError: false,
-                status: `更新于 ${timeLabel} · wttr.in${sourceNote}`,
-                reading: {
-                    weatherCode: fallback.weatherCode,
-                    temperature: fallback.temperature,
-                    symbol: fallback.symbol,
-                    description: fallback.description,
-                    feelsLike: fallback.feelsLike,
-                    humidity: fallback.humidity,
-                    windSpeed: fallback.windSpeed,
-                    location: buildLocationLabel(city, district),
-                    coordinates: formatCoordinates(latitude, longitude),
-                },
-            });
+            const fallbackReading: WeatherReading = {
+                weatherCode: fallback.weatherCode,
+                temperature: fallback.temperature,
+                symbol: fallback.symbol,
+                description: fallback.description,
+                feelsLike: fallback.feelsLike,
+                humidity: fallback.humidity,
+                windSpeed: fallback.windSpeed,
+                location: buildLocationLabel(city, district),
+                coordinates: formatCoordinates(latitude, longitude),
+            };
+            const fallbackIndex = mapWmoCodeToWeatherIndex(fallback.weatherCode);
+
+            setIsLoading(false);
+            setHasError(false);
+            useHomeInteraction
+                .getState()
+                .setWeatherSnapshot(
+                    fallbackReading,
+                    `更新于 ${timeLabel} · wttr.in${sourceNote}`,
+                    fallbackIndex,
+                );
+            useHomeInteraction
+                .getState()
+                .react(['sunny', 'cloudy', 'rainy', 'snowy'][fallbackIndex]);
         } catch (error) {
             if (!mounted.current || controller.signal.aborted) return;
 
-            setWeather((previous) => ({
-                ...previous,
-                isLoading: false,
-                hasError: true,
-                status: error instanceof Error ? error.message : '获取失败，请稍后重试。',
-            }));
+            setIsLoading(false);
+            setHasError(true);
+            useHomeInteraction
+                .getState()
+                .setWeatherStatus(
+                    error instanceof Error ? error.message : '获取失败，请稍后重试。',
+                );
         }
     }, []);
 
-    return { ...weather, load };
+    return { reading, status, isLoading, hasError, load };
 }

@@ -65,7 +65,7 @@
     position: absolute;
     top: 15px;
     right: 20px;
-    color: rgba(219, 232, 255, 0.55);
+    color: var(--reader-code-muted, rgba(219, 232, 255, 0.55));
     font-size: 12px;
     line-height: 1;
     letter-spacing: 0.02em;

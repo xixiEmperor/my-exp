@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, type CSSProperties } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, type CSSProperties } from 'react';
 import { Link, Outlet, useNavigate, useParams } from 'react-router-dom';
 import Sidebar from '@/components/Sidebar/Sidebar';
 import ArticleTree from '@/components/ArticleTree/ArticleTree';
@@ -8,6 +8,8 @@ import { useArticlesStore } from '@/stores/articles';
 import { useUIStore } from '@/stores/ui';
 import type { TreeNode } from '@/types/article-tree';
 import styles from './KnowledgeView.module.scss';
+
+const ReadingThreeBg = lazy(() => import('@/components/ReadingThreeBg/ReadingThreeBg'));
 
 // 知识库前台布局：左侧是文章目录树，右侧交给子路由渲染空状态或文章详情。
 export default function KnowledgeView() {
@@ -62,48 +64,53 @@ export default function KnowledgeView() {
     );
 
     return (
-        <Sidebar
-            className={styles.layout}
-            style={{ '--reading-width': `${readingWidth}px` } as CSSProperties}
-            top={
-                <>
-                    {/* 目录标识沿用阅读 demo，让真实文章入口更容易辨认。 */}
-                    <Link to="/" className={styles.backLink}>
-                        <span aria-hidden="true">←</span> 回到首页
-                    </Link>
-                    <div className={styles.heading}>
-                        <span className={styles.mark} aria-hidden="true">
-                            ▤
-                        </span>
-                        <div>
-                            <h2>我的知识库</h2>
+        <>
+            <Suspense fallback={null}>
+                <ReadingThreeBg />
+            </Suspense>
+            <Sidebar
+                className={styles.layout}
+                style={{ '--reading-width': `${readingWidth}px` } as CSSProperties}
+                top={
+                    <>
+                        {/* 目录标识沿用阅读 demo，让真实文章入口更容易辨认。 */}
+                        <Link to="/" className={styles.backLink}>
+                            <span aria-hidden="true">←</span> 回到首页
+                        </Link>
+                        <div className={styles.heading}>
+                            <span className={styles.mark} aria-hidden="true">
+                                ▤
+                            </span>
+                            <div>
+                                <h2>我的知识库</h2>
+                            </div>
                         </div>
-                    </div>
-                </>
-            }
-            bottom={
-                <>
-                    {root.status === 'error' && (
-                        <button
-                            onClick={() => {
-                                void folderChildrenRequest.run('root');
-                            }}
-                        >
-                            重试加载目录
-                        </button>
-                    )}
-                    <ArticleTree
-                        data={rootNodes}
-                        autoExpandIds={autoExpandIds}
-                        activeArticleId={articleId}
-                        onFolderClick={(node) => find(node.id, node.name!, node.parentId)}
-                        onArticleClick={handleArticleClick}
-                    />
-                </>
-            }
-        >
-            {/* 右侧内容区交给路由，/knowledge 显示空状态，/knowledge/:id 显示文章详情 */}
-            <Outlet />
-        </Sidebar>
+                    </>
+                }
+                bottom={
+                    <>
+                        {root.status === 'error' && (
+                            <button
+                                onClick={() => {
+                                    void folderChildrenRequest.run('root');
+                                }}
+                            >
+                                重试加载目录
+                            </button>
+                        )}
+                        <ArticleTree
+                            data={rootNodes}
+                            autoExpandIds={autoExpandIds}
+                            activeArticleId={articleId}
+                            onFolderClick={(node) => find(node.id, node.name!, node.parentId)}
+                            onArticleClick={handleArticleClick}
+                        />
+                    </>
+                }
+            >
+                {/* 右侧内容区交给路由，/knowledge 显示空状态，/knowledge/:id 显示文章详情 */}
+                <Outlet />
+            </Sidebar>
+        </>
     );
 }

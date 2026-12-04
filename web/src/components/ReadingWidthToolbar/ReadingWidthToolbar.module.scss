@@ -55,11 +55,14 @@
         border: 1px solid var(--line);
         border-radius: 8px;
         background: var(--paper);
+        background: color-mix(in srgb, var(--paper) 68%, transparent);
+        backdrop-filter: blur(6px);
         font-size: 15px;
 
         &:hover:not(:disabled) {
             border-color: var(--accent);
             background: var(--accent-soft);
+            background: color-mix(in srgb, var(--accent-soft) 82%, transparent);
         }
     }
 

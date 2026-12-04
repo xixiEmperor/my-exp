@@ -268,6 +268,7 @@
         border-radius: 5px;
         color: var(--accent-deep);
         background: var(--paper-2);
+        background: color-mix(in srgb, var(--paper-2) 72%, transparent);
         font:
             0.86em/1.7 ui-monospace,
             SFMono-Regular,
@@ -325,6 +326,7 @@
     th {
         color: var(--ink);
         background: var(--paper-2);
+        background: color-mix(in srgb, var(--paper-2) 76%, transparent);
         font-weight: 800;
         white-space: nowrap;
     }

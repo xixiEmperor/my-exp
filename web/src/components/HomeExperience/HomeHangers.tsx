@@ -20,31 +20,12 @@ function weatherKind(code?: number): WeatherKind {
     return code >= 51 ? 'rain' : 'cloud';
 }
 
-function buddyWeather(code: number) {
-    if ([71, 73, 75, 77, 85, 86].includes(code)) return 3;
-
-    if (code >= 51) return 2;
-
-    return code <= 1 ? 0 : 1;
-}
-
 export function HomeWeatherHanger() {
     const { reading, status, isLoading, hasError, load } = useWeather();
     const code = reading?.weatherCode;
     const visibility = useHomeVisibility<HTMLElement>();
     const pageHidden = useHomeDocumentHidden();
     useEffect(() => useHomeInteraction.getState().registerAction('weather', load), [load]);
-
-    useEffect(() => {
-        if (code === undefined) return;
-
-        // 实况图形与左下角奶龙看板娘共用天气状态，未定位时不预设晴天。
-        useHomeInteraction.getState().setWeatherIndex(buddyWeather(code));
-
-        useHomeInteraction
-            .getState()
-            .react(['sunny', 'cloudy', 'rainy', 'snowy'][buddyWeather(code)]);
-    }, [code]);
 
     useEffect(() => {
         if (!hasError) return;

@@ -67,6 +67,8 @@
 .readingRoot {
     @include paper-tokens;
 
+    position: relative;
+    isolation: isolate;
     background: var(--bg);
     color: var(--ink);
 
@@ -127,6 +129,8 @@
             border-color: var(--line);
             color: var(--reader-code-ink);
             background: var(--reader-code-bg);
+            background: color-mix(in srgb, var(--reader-code-bg) 82%, transparent);
+            backdrop-filter: blur(6px);
             line-height: 1.9;
 
             code {
