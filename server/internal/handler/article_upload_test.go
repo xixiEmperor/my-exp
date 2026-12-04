@@ -42,7 +42,7 @@ func TestRejectInvalidArticleUpload(t *testing.T) {
 			}
 			w.Close()
 			r := gin.New()
-			r.POST("/update", NewArticlesHandler(service.NewArticlesService(nil, nil)).UpdateArticle)
+			r.POST("/update", NewArticlesHandler(service.NewArticlesService(nil, nil, nil)).UpdateArticle)
 			req := httptest.NewRequest(http.MethodPost, "/update", &body)
 			req.Header.Set("Content-Type", w.FormDataContentType())
 			response := httptest.NewRecorder()

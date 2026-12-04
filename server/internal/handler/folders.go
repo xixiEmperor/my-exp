@@ -31,6 +31,10 @@ func (h *FoldersHandler) GetFolderChildren(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, dto.Fail(cons.BindError, "目录标识不能为空"))
 			return
 		}
+		if errors.Is(err, service.ErrPrivateParent) {
+			c.JSON(http.StatusForbidden, dto.Fail(cons.Forbidden, "无权限"))
+			return
+		}
 		logger.FromContext(c.Request.Context()).Error("查询文件夹失败", "type", "business", "error", err)
 		c.JSON(http.StatusInternalServerError, dto.Fail(cons.InternalError, "文件夹查找失败"))
 		return
@@ -103,5 +107,33 @@ func (h *FoldersHandler) Delete(c *gin.Context) {
 		return
 	}
 	// 删除成功按统一响应格式返回
+	c.JSON(http.StatusOK, dto.SuccessWithData(0, "success", nil))
+}
+
+// SetStatus 设置文件夹状态。
+func (h *FoldersHandler) SetStatus(c *gin.Context) {
+	var req dto.SetStatusReq
+
+	err := c.ShouldBindJSON(&req)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.Fail(cons.BindError, "状态设置参数非法"))
+		return
+	}
+
+	err = h.s.SetFolderStatus(c.Request.Context(), req.ID, req.Status)
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrInvalidResourceID):
+			c.JSON(http.StatusBadRequest, dto.Fail(cons.BindError, "文件夹标识不能为空"))
+		case errors.Is(err, service.ErrInvalidFolderStatus):
+			c.JSON(http.StatusBadRequest, dto.Fail(cons.BindError, "文件夹状态非法"))
+		case errors.Is(err, service.ErrFolderNotFound):
+			c.JSON(http.StatusNotFound, dto.Fail(cons.NotFound, "文件夹不存在"))
+		default:
+			logger.FromContext(c.Request.Context()).Error("修改文件夹状态失败", "type", "business", "error", err)
+			c.JSON(http.StatusInternalServerError, dto.Fail(cons.InternalError, "修改失败"))
+		}
+		return
+	}
 	c.JSON(http.StatusOK, dto.SuccessWithData(0, "success", nil))
 }

@@ -16,11 +16,12 @@ func registerFolderRouter(
 	publicFolders := parent.Group("/folder", middlewares.OptionalAuth(userService))
 	publicFolders.GET("/children", handler.GetFolderChildren)
 
-	// 新建文件夹继续要求登录和管理员身份。
+	// 文件夹写操作要求登录和管理员身份。
 	admin := parent.Group("/folder", middlewares.MustLogin(userService), middlewares.RequireAdmin())
 	admin.POST("/create", handler.CreateFolder)
 	admin.POST("/rename", handler.RenameFolder)
 	admin.POST("/move", handler.MoveFolder)
 	admin.POST("/sort", handler.SortChildren)
+	admin.POST("/status", handler.SetStatus)
 	admin.DELETE("/:id", handler.Delete)
 }

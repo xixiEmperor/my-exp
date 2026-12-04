@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS folders (
   name        VARCHAR(255)    NOT NULL COMMENT '文件夹名称',
   parent_id   CHAR(21) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT '父文件夹id，NULL表示根目录',
   sort_order  INT             NOT NULL DEFAULT 0 COMMENT '手动排序',
+  status      ENUM('published', 'private', 'vip') NOT NULL DEFAULT 'published' COMMENT '文件夹状态',
   created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_parent_id (parent_id),

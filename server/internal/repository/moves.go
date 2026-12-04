@@ -19,7 +19,7 @@ func lockMoveFolders(tx *gorm.DB) ([]model.FolderBrief, error) {
 	var folders []model.FolderBrief
 
 	err := tx.Model(&model.Folders{}).
-		Select("id", "name", "parent_id").
+		Select("id", "name", "parent_id", "status").
 		Order("id").
 		Clauses(clause.Locking{Strength: "UPDATE"}). // 对于其他 Update 类型的操作，都需要等待当前事务释放锁
 		Find(&folders).

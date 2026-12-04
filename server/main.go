@@ -117,8 +117,8 @@ func run() (runErr error) {
 	}
 	userService := service.NewUsersService(userRepo, cfg.AdminOpenID)
 	authService := service.NewAuthService(codeRepo, userService)
-	articleService := service.NewArticlesService(articlesRepo, r2Service)
 	folderService := service.NewFoldersService(foldersRepo)
+	articleService := service.NewArticlesService(articlesRepo, r2Service, folderService)
 	fileService := service.NewFileService(cfg.DemoSourceRoot)
 	demoResourceService := service.NewDemoResourceService(demoResourcesRepo, r2Service, cfg.DemoSourceRoot)
 
@@ -131,18 +131,27 @@ func run() (runErr error) {
 
 	// 4. 创建装配后的路由，跨域配置随路由一起传入，保证中间件先于路由挂载。
 	// 前端 dev server 监听在 127.0.0.1，和 localhost 属于不同的源，两个都要放行。
-	engine := router.NewRouterGroup(authHandler, articleHandler, folderHandler, fileHandler, demoResourceHandler, cors.Config{
-		AllowOrigins: []string{
-			"http://localhost:5173",
-			"http://127.0.0.1:5173",
-			"https://my-exp.pages.dev",
-			"https://blog.swifthire.top",
+	engine := router.NewRouterGroup(
+		authHandler,
+		articleHandler,
+		folderHandler,
+		fileHandler,
+		demoResourceHandler,
+		cors.Config{
+			AllowOrigins: []string{
+				"http://localhost:5173",
+				"http://127.0.0.1:5173",
+				"https://my-exp.pages.dev",
+				"https://blog.swifthire.top",
+			},
+			AllowMethods:     []string{"GET", "POST", "PUT", "DELETE"},
+			AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
+			ExposeHeaders:    []string{"Content-Length", "X-Request-ID"},
+			AllowCredentials: true,
 		},
-		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
-		ExposeHeaders:    []string{"Content-Length", "X-Request-ID"},
-		AllowCredentials: true,
-	}, userService, limitStore)
+		userService,
+		limitStore,
+	)
 
 	// 直接连接 Go 的代理限定为本机，避免伪造转发 IP 绕过登录限流。
 	if err := engine.SetTrustedProxies([]string{"127.0.0.1", "::1"}); err != nil {

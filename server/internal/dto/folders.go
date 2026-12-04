@@ -14,6 +14,13 @@ type RenameFolderReq struct {
 	Name string `json:"name"`
 }
 
+type SetStatusReq struct {
+	// 文件夹 ID
+	ID string `json:"id"`
+	// 文件夹状态
+	Status string `json:"status"`
+}
+
 // FolderResp 是文件夹创建和子文件夹列表共用的资源响应。
 type FolderResp struct {
 	// 文件夹主键与名称直接取自实际实体。
@@ -21,6 +28,7 @@ type FolderResp struct {
 	Name string `json:"name"`
 	// 根目录的父节点明确返回 null，不返回虚拟节点 root。
 	ParentID *string `json:"parentId"`
+	Status   string  `json:"status"`
 }
 
 // GetFolderChildrenResp 只包含文件夹，不混入文章节点。

@@ -18,15 +18,17 @@ var (
 	ErrArticleImageOpenFailed  = errors.New("打开上传图片失败")
 	ErrArticleImageReadFailed  = errors.New("读取上传图片失败")
 
-	ErrInvalidDirectoryID = errors.New("目录标识不能为空")
-	ErrInvalidResourceID  = errors.New("资源标识不能为空")
-	ErrInvalidName        = errors.New("名称不能为空或过长")
+	ErrInvalidDirectoryID  = errors.New("目录标识不能为空")
+	ErrInvalidResourceID   = errors.New("资源标识不能为空")
+	ErrInvalidName         = errors.New("名称不能为空或过长")
+	ErrInvalidFolderStatus = errors.New("文件夹状态非法")
 	ErrNotPublished       = errors.New("本文仍未发布")
 	ErrCDNPostFailed      = errors.New("上传图片到 CDN 失败")
 
 	// 重命名时资源可能已经被删除，单独给出可用于映射 404 的业务错误。
 	ErrArticleNotFound      = errors.New("文章不存在")
 	ErrFolderNotFound       = errors.New("文件夹不存在")
+	ErrPrivateParent        = errors.New("该文件属于私密文件夹")
 	ErrUserNotFound         = errors.New("用户不存在")
 	ErrDemoResourceNotFound = errors.New("demo资源不存在")
 	ErrDemoResourceConflict = errors.New("demo资源版本已存在")

@@ -38,6 +38,10 @@ func (h *ArticlesHandler) GetArticleContent(c *gin.Context) {
 			c.JSON(http.StatusNotFound, dto.Fail(cons.NotFound, "文章不存在"))
 			return
 		}
+		if errors.Is(err, service.ErrPrivateParent) {
+			c.JSON(http.StatusForbidden, dto.Fail(cons.Forbidden, "无权限"))
+			return
+		}
 		logger.FromContext(c.Request.Context()).Error("查询文章内容失败", "type", "business", "error", err)
 		c.JSON(http.StatusInternalServerError, dto.Fail(cons.InternalError, "文章查找失败"))
 		return
@@ -53,6 +57,10 @@ func (h *ArticlesHandler) GetArticlesByFolderID(c *gin.Context) {
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidDirectoryID) {
 			c.JSON(http.StatusBadRequest, dto.Fail(cons.BindError, "目录标识不能为空"))
+			return
+		}
+		if errors.Is(err, service.ErrPrivateParent) {
+			c.JSON(http.StatusForbidden, dto.Fail(cons.Forbidden, "无权限"))
 			return
 		}
 		logger.FromContext(c.Request.Context()).Error("查询文章列表失败", "type", "business", "error", err)

@@ -38,7 +38,7 @@ func TestFindArticleContentSeparator(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				svc := NewArticlesService(repository.NewArticlesRepo(db), nil)
+				svc := NewArticlesService(repository.NewArticlesRepo(db), nil, NewFoldersService(repository.NewFoldersRepo(db)))
 				content := "预览" + newline + cons.SplitFlag + newline + "正文"
 				// 用旧的错误预览数据验证游客返回仍会在标记处截断。
 				mock.ExpectQuery("SELECT .* FROM .articles. WHERE").WithArgs("article", 1).
@@ -102,7 +102,7 @@ func TestFindArticleContentNoViews(t *testing.T) {
 				if role != "guest" {
 					ctx = context.WithValue(ctx, cons.CtxUserInfo, &model.Users{Role: role})
 				}
-				article, err := NewArticlesService(repository.NewArticlesRepo(db), nil).FindArticleContent(ctx, "article")
+				article, err := NewArticlesService(repository.NewArticlesRepo(db), nil, NewFoldersService(repository.NewFoldersRepo(db))).FindArticleContent(ctx, "article")
 				switch {
 				case missing:
 					if !errors.Is(err, ErrArticleNotFound) {

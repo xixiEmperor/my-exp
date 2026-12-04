@@ -48,6 +48,7 @@ func (s *FoldersService) MoveFolder(c context.Context, id, parentID string) (dto
 		ID:       folder.ID,
 		Name:     folder.Name,
 		ParentID: folder.ParentID,
+		Status:   folder.Status,
 	}, nil
 }
 

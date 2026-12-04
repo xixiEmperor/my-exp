@@ -24,7 +24,7 @@ func NewFoldersRepo(db *gorm.DB) *FoldersRepo {
 func (repo *FoldersRepo) FindFoldersByParentID(c context.Context, id *string) ([]model.FolderBrief, error) {
 	// 初始化空切片，让空目录仍然得到数组结果。
 	folders := make([]model.FolderBrief, 0)
-	query := repo.db.WithContext(c).Model(model.Folders{}).Select("id", "name", "parent_id")
+	query := repo.db.WithContext(c).Model(model.Folders{}).Select("id", "name", "parent_id", "status")
 
 	// 如果前端传了 root 作为 id，则查找所有 parent_id 为 NULL 的文件夹
 	if id == nil {
@@ -158,4 +158,30 @@ func (repo *FoldersRepo) DeleteCascade(c context.Context, id string) error {
 		}
 		return nil
 	})
+}
+
+// UpdateStatus 设置文件夹状态。
+func (repo *FoldersRepo) UpdateStatus(c context.Context, id, status string) error {
+	result := repo.db.WithContext(c).
+		Model(&model.Folders{}).
+		Where("id = ?", id).
+		Update("status", status)
+
+	if result.Error != nil {
+		return wrapMySQLError("设置文件夹状态", result.Error)
+	}
+	// 状态未变化时 MySQL 返回 0 行，这里再确认文件夹是否仍然存在。
+	if result.RowsAffected == 0 {
+		var count int64
+		if err := repo.db.WithContext(c).
+			Model(&model.Folders{}).
+			Where("id = ?", id).
+			Count(&count).Error; err != nil {
+			return wrapMySQLError("确认文件夹是否存在", err)
+		}
+		if count == 0 {
+			return ErrFolderNotFound
+		}
+	}
+	return nil
 }

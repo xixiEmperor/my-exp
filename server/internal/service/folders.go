@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	cons "zhiye/server/internal/constant"
 	"zhiye/server/internal/dto"
 	"zhiye/server/internal/model"
 	"zhiye/server/internal/repository"
@@ -24,11 +25,60 @@ func NewFoldersService(folderRepo *repository.FoldersRepo) *FoldersService {
 	return &FoldersService{folderRepo: folderRepo}
 }
 
+// FindPrivateParent 从自己开始自底向上查找是否有非 published 状态的文件夹，找到则返回 true。
+func (s *FoldersService) FindPrivateParent(c context.Context, id *string) (bool, error) {
+	visited := make(map[string]struct{})
+	cur := id
+
+	// 当 cur 为 nil 时说明已到达根节点，根节点恒为公开，直接放行。
+	for cur != nil {
+		// 1. 如果当前节点被遍历过，说明成环了
+		if _, seen := visited[*cur]; seen {
+			return false, fmt.Errorf("文件夹父级关系存在循环: %s", *cur)
+		}
+		// 2. 记录当前节点
+		visited[*cur] = struct{}{}
+
+		// 3. 找到当前文件夹节点的相关信息
+		node, err := s.folderRepo.FindFolderByID(c, *cur)
+		if err != nil {
+			// 目标目录或祖先目录不存在时视为不可访问
+			if errors.Is(err, repository.ErrFolderNotFound) {
+				return true, nil
+			}
+			// 其他查询错误在此放行，但错误上抛，交给上游处理
+			return false, err
+		}
+		if node.Status != "published" {
+			return true, nil
+		}
+
+		// 更新节点指针，用于下一轮循环查找
+		cur = node.ParentID
+	}
+
+	return false, nil
+}
+
 // GetChildren 查询指定父目录的子文件夹，返回独立的文件夹响应。
 func (s *FoldersService) GetChildren(c context.Context, id string) (dto.GetFolderChildrenResp, error) {
 	parentID, err := normalizeDirectoryID(id)
 	if err != nil {
 		return nil, err
+	}
+
+	userInfo, ok := c.Value(cons.CtxUserInfo).(*model.Users)
+	isAdmin := ok && userInfo != nil && userInfo.Role == "admin"
+
+	// 非管理员需要先检查自身及祖先目录是否有非公开文件夹，有则拒绝请求。
+	if !isAdmin {
+		isPrivate, err := s.FindPrivateParent(c, parentID)
+		if err != nil {
+			return nil, err
+		}
+		if isPrivate {
+			return nil, ErrPrivateParent
+		}
 	}
 
 	folders, err := s.folderRepo.FindFoldersByParentID(c, parentID)
@@ -40,10 +90,15 @@ func (s *FoldersService) GetChildren(c context.Context, id string) (dto.GetFolde
 	children := make(dto.GetFolderChildrenResp, 0, len(folders))
 	// 构造并追加进结果数组
 	for _, folder := range folders {
+		// 如果是普通用户或游客，不返回非公开文件夹
+		if !isAdmin && folder.Status != "published" {
+			continue
+		}
 		children = append(children, dto.FolderResp{
 			ID:       folder.ID,
 			Name:     folder.Name,
 			ParentID: folder.ParentID,
+			Status:   folder.Status,
 		})
 	}
 	return children, nil
@@ -84,6 +139,7 @@ func (s *FoldersService) CreateFolder(c context.Context, parent_id string) (dto.
 		Name:      name,
 		ParentID:  parentID,
 		SortOrder: sortOrder,
+		Status:    "private",
 	}
 
 	if err := s.folderRepo.CreateFolder(c, &newFolder); err != nil {
@@ -94,6 +150,7 @@ func (s *FoldersService) CreateFolder(c context.Context, parent_id string) (dto.
 		ID:       newFolder.ID,
 		Name:     newFolder.Name,
 		ParentID: newFolder.ParentID,
+		Status:   newFolder.Status,
 	}, nil
 }
 
@@ -143,6 +200,7 @@ func (s *FoldersService) RenameFolder(c context.Context, folder_id, name string)
 		ID:       folderID,
 		Name:     newName,
 		ParentID: folder.ParentID,
+		Status:   folder.Status,
 	}, nil
 }
 
@@ -155,6 +213,33 @@ func (s *FoldersService) DeleteFolder(c context.Context, folderID string) error 
 	}
 
 	if err := s.folderRepo.DeleteCascade(c, folderID); err != nil {
+		if errors.Is(err, repository.ErrFolderNotFound) {
+			return fmt.Errorf("%w: %s", ErrFolderNotFound, folderID)
+		}
+		return err
+	}
+	return nil
+}
+
+// SetFolderStatus 设置文件夹状态，不需要管子文件夹状态，每个文件夹只关心自己。
+func (s *FoldersService) SetFolderStatus(c context.Context, folderID, status string) error {
+	// 1. 先标准化 id
+	folderID = strings.TrimSpace(folderID)
+	if folderID == "" {
+		return ErrInvalidResourceID
+	}
+
+	// 2. 再标准化状态，并将状态限制为数据库枚举的三个字段，其他字段均拦截
+	status = strings.TrimSpace(status)
+	switch status {
+	case "published", "private", "vip":
+	default:
+		return ErrInvalidFolderStatus
+	}
+
+	// 3. 更新数据库
+	err := s.folderRepo.UpdateStatus(c, folderID, status)
+	if err != nil {
 		if errors.Is(err, repository.ErrFolderNotFound) {
 			return fmt.Errorf("%w: %s", ErrFolderNotFound, folderID)
 		}

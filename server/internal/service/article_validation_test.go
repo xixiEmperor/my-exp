@@ -46,7 +46,7 @@ func TestArticleValidationBusinessErrors(t *testing.T) {
 	}{
 		{"", "", "draft", ErrArticleInvalidID},
 	} {
-		_, err := NewArticlesService(nil, nil).UpdateArticle(t.Context(), tt.id, tt.content, tt.status, nil)
+		_, err := NewArticlesService(nil, nil, nil).UpdateArticle(t.Context(), tt.id, tt.content, tt.status, nil)
 		if !errors.Is(err, tt.want) || !errors.Is(err, ErrArticleValidation) {
 			t.Fatalf("未保留具体业务错误 %v: %v", tt.want, err)
 		}
@@ -93,7 +93,7 @@ func TestValidateArticleUpdate(t *testing.T) {
 			}
 			if tt.invalid {
 				// 未提供依赖，只有在校验提前拒绝时才不会触发上传或查库。
-				_, err = NewArticlesService(nil, nil).UpdateArticle(t.Context(), "article", tt.content, "draft", tt.images)
+				_, err = NewArticlesService(nil, nil, nil).UpdateArticle(t.Context(), "article", tt.content, "draft", tt.images)
 				if !errors.Is(err, ErrArticleValidation) {
 					t.Fatalf("业务层未提前拒绝: %v", err)
 				}

@@ -20,14 +20,20 @@ import (
 )
 
 type ArticlesService struct {
-	artiRepo *repository.ArticlesRepo
-	r2Svc *R2Service
+	artiRepo  *repository.ArticlesRepo
+	r2Svc     *R2Service
+	folderSvc *FoldersService
 }
 
-func NewArticlesService(artiRepo *repository.ArticlesRepo, r2Svc *R2Service) *ArticlesService {
+func NewArticlesService(
+	artiRepo *repository.ArticlesRepo,
+	r2Svc *R2Service,
+	folderSvc *FoldersService,
+) *ArticlesService {
 	return &ArticlesService{
-		artiRepo: artiRepo,
-		r2Svc: r2Svc,
+		artiRepo:  artiRepo,
+		r2Svc:     r2Svc,
+		folderSvc: folderSvc,
 	}
 }
 
@@ -47,8 +53,17 @@ func (s *ArticlesService) GetArticlesByFolderID(c context.Context, id string) (d
 	}
 	// 找之前需要判断用户角色，直接从上下文中获取用户信息
 	userInfo, ok := c.Value(cons.CtxUserInfo).(*model.Users)
-	// 如果未登录或用户角色不为管理员，则不返回草稿文章
+	// 如果未登录或用户角色不为管理员，则不返回草稿文章，且需拦截非公开目录
 	withoutDraft := !ok || userInfo == nil || userInfo.Role != "admin"
+	if withoutDraft {
+		isPrivate, err := s.folderSvc.FindPrivateParent(c, parentID)
+		if err != nil {
+			return nil, err
+		}
+		if isPrivate {
+			return nil, ErrPrivateParent
+		}
+	}
 	return s.artiRepo.FindArticlesByFolderID(c, parentID, withoutDraft)
 }
 
@@ -61,6 +76,14 @@ func (s *ArticlesService) FindArticleContent(c context.Context, article_id strin
 		preview, err := s.artiRepo.FindArticlePreviewByID(c, article_id)
 		if err != nil {
 			return model.ArticlesPreview{}, articleNotFound(err)
+		}
+		// 非管理员需要先检查自己的祖先文件夹是否有私密文件夹，如果有则拒绝请求
+		isPrivate, err := s.folderSvc.FindPrivateParent(c, preview.FolderID)
+		if err != nil {
+			return nil, err
+		}
+		if isPrivate {
+			return nil, ErrPrivateParent
 		}
 		if preview.Status == "draft" {
 			return model.ArticlesPreview{}, ErrNotPublished
@@ -94,6 +117,14 @@ func (s *ArticlesService) FindArticleContent(c context.Context, article_id strin
 
 	// 如果是非管理员，这里需要把分隔符消除后再返回内容
 	if user_info.Role != "admin" {
+		// 非管理员需要先检查自己的祖先文件夹是否有私密文件夹，如果有则拒绝请求
+		isPrivate, err := s.folderSvc.FindPrivateParent(c, detail.FolderID)
+		if err != nil {
+			return nil, err
+		}
+		if isPrivate {
+			return nil, ErrPrivateParent
+		}
 		// 非管理员也无权获取草稿文章
 		if detail.Status == "draft" {
 			return model.ArticlesPreview{}, ErrNotPublished
