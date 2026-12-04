@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { devtools } from 'zustand/middleware';
 import type { Article } from '@/types/articles';
-import type { Folder, FolderStatus } from '@/types/folders';
+import type { Folder, FolderStatus, FolderVisibility } from '@/types/folders';
 import type { NodeType, TreeNode } from '@/types/article-tree';
 
 interface Options {
@@ -43,6 +43,8 @@ interface ArticlesStoreState {
     renameArticleNode: (id: string, title: string) => void;
     /** 重命名成功后同步文件夹实体和目录树里的名称 */
     renameFolderNode: (id: string, name: string) => void;
+    /** 状态切换成功后同步目录树里的文件夹可见性 */
+    updateFolderVisibility: (id: string, status: FolderVisibility) => void;
     /** 删除成功后把文章实体和目录树里的节点一起移除 */
     removeArticleNode: (id: string) => void;
     /** 删除成功后把文件夹实体、其所有后代缓存和目录树里的节点一起移除 */
@@ -185,6 +187,20 @@ export const useArticlesStore = create<ArticlesStoreState>()(
 
                         if (node) {
                             node.name = name;
+                        }
+                    });
+                });
+            },
+
+            updateFolderVisibility: (id, status) => {
+                set((state) => {
+                    Object.values(state.folders).forEach((folder) => {
+                        const node = folder.children.find(
+                            (item) => item.type === 'folder' && item.id === id,
+                        );
+
+                        if (node) {
+                            node.status = status;
                         }
                     });
                 });

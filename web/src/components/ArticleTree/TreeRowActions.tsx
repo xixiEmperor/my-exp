@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import SiteIcon from '../SiteIcon/SiteIcon';
 import ConfirmDialog from '../ConfirmDialog/ConfirmDialog';
 import styles from './TreeRowActions.module.scss';
+import type { FolderVisibility } from '@/types/folders';
 
 interface TreeRowActionsProps {
     /** 当前节点的名称，删除确认框里会展示 */
@@ -18,6 +19,8 @@ interface TreeRowActionsProps {
     hasArrow: boolean;
     /** 光标是否悬停在所属行上，控制触发按钮显隐，托盘展开时不隐藏 */
     visible: boolean;
+    /** 文件夹当前的可见性状态，仅文件夹行传入 */
+    folderStatus?: FolderVisibility;
     /** 重命名的输入框和状态在行组件上，这里只负责触发 */
     onRename: () => void;
     /** 创建文章回调 */
@@ -28,11 +31,14 @@ interface TreeRowActionsProps {
     onDeleteArticle: () => void;
     /** 删除文件夹回调 */
     onDeleteFolder: () => void;
+    /** 切换文件夹公开/私密状态回调 */
+    onToggleFolderStatus?: () => void;
     /** 各动作的请求中状态，避免重复点击触发并发请求 */
     createArticleLoading?: boolean;
     createFolderLoading?: boolean;
     deleteArticleLoading?: boolean;
     deleteFolderLoading?: boolean;
+    setFolderStatusLoading?: boolean;
 }
 
 // 行操作托盘。悬停时每行右侧出现 ··· 按钮，点开后是纵向菜单，
@@ -41,16 +47,20 @@ export default function TreeRowActions({
     name,
     hasArrow,
     visible,
+    folderStatus,
     onRename,
     onCreateArticle,
     onCreateFolder,
     onDeleteArticle,
     onDeleteFolder,
+    onToggleFolderStatus,
     createArticleLoading = false,
     createFolderLoading = false,
     deleteArticleLoading = false,
     deleteFolderLoading = false,
+    setFolderStatusLoading = false,
 }: TreeRowActionsProps) {
+    const isPrivateFolder = folderStatus === 'private';
     const [open, setOpen] = useState<boolean>(false);
     // 正在确认删除的目标，null 表示确认框关闭
     const [confirming, setConfirming] = useState<'article' | 'folder' | null>(null);
@@ -177,6 +187,19 @@ export default function TreeRowActions({
                                     <SiteIcon name="createFolder" size={14}></SiteIcon>
                                     创建文件夹
                                 </button>
+                                {onToggleFolderStatus && (
+                                    <button
+                                        className={styles.item}
+                                        onClick={withClose(onToggleFolderStatus)}
+                                        disabled={setFolderStatusLoading}
+                                    >
+                                        <SiteIcon
+                                            name={isPrivateFolder ? 'globe' : 'lock'}
+                                            size={14}
+                                        ></SiteIcon>
+                                        {isPrivateFolder ? '设为公开' : '设为私密'}
+                                    </button>
+                                )}
                             </>
                         )}
 

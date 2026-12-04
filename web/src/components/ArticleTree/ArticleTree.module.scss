@@ -48,6 +48,14 @@
                 text-overflow: ellipsis;
             }
 
+            // 后台目录树中私密文件夹的轻量状态标识
+            .tree-status-badge {
+                display: inline-flex;
+                align-items: center;
+                flex: none;
+                opacity: 0.65;
+            }
+
             .tree-input {
                 width: 100%;
                 min-width: 0;

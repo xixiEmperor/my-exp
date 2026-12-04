@@ -47,6 +47,7 @@ export default function FolderNode({ node, level, fromAdmin, renderChildren }: F
                     hasArrow
                     open={open}
                     nodeId={node.id}
+                    folderStatus={node.status}
                     onClick={toggle}
                     onOpenFolder={onOpenFolder}
                 >

@@ -4,6 +4,7 @@ import type {
     GetFolderChildrenResp,
     MoveFolderReq,
     RenameFolderReq,
+    SetFolderStatusReq,
     SortFolderChildrenReq,
 } from '@/types/folders';
 
@@ -52,6 +53,17 @@ export const renameFolder = async (body: RenameFolderReq, signal?: AbortSignal) 
     return await request<FolderResp>({
         method: 'POST',
         path: '/folder/rename',
+        body,
+        credentials: 'include',
+        signal,
+    });
+};
+
+/** 设置文件夹可见性状态（published / private / vip） */
+export const setFolderStatus = async (body: SetFolderStatusReq, signal?: AbortSignal) => {
+    return await request<null>({
+        method: 'POST',
+        path: '/folder/status',
         body,
         credentials: 'include',
         signal,

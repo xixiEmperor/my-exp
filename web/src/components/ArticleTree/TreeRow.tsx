@@ -12,6 +12,7 @@ import styles from './ArticleTree.module.scss';
 import { useArticleTree } from '@/hooks/useArticleTree';
 import { useArticlesStore } from '@/stores/articles';
 import type { NodeType } from '@/types/article-tree';
+import type { FolderVisibility } from '@/types/folders';
 import { useParams } from 'react-router-dom';
 
 /** 每往下一层增加的缩进距离 */
@@ -34,6 +35,8 @@ interface TreeRowProps {
     fromAdmin: boolean;
     /** 当前这一行对应的节点 id，文件夹行同时用作新建文章、新建文件夹的目标目录 */
     nodeId: string;
+    /** 文件夹可见性状态，仅文件夹行传入 */
+    folderStatus?: FolderVisibility;
     /** 展开父文件夹节点的回调 */
     onOpenFolder?: () => void;
 }
@@ -47,6 +50,7 @@ export default function TreeRow({
     open = false,
     children,
     nodeId,
+    folderStatus,
     onOpenFolder,
 }: TreeRowProps) {
     // 创建、删除和重命名的请求方法统一来自一次 useArticleTree() 调用，避免重复订阅和重复实例化 hook
@@ -57,6 +61,7 @@ export default function TreeRow({
         deleteFolderRequest,
         renameArticleRequest,
         renameFolderRequest,
+        setFolderStatusRequest,
     } = useArticleTree();
 
     const { id } = useParams();
@@ -158,6 +163,12 @@ export default function TreeRow({
         void deleteFolderRequest.run(nodeId);
     };
 
+    const isPrivateFolder = hasArrow && folderStatus === 'private';
+
+    const onToggleFolderStatus = () => {
+        void setFolderStatusRequest.run(nodeId, isPrivateFolder ? 'published' : 'private');
+    };
+
     return (
         <div
             className={`${styles['tree-row']} ${id === nodeId ? styles['tree-open'] : ''}`}
@@ -188,7 +199,14 @@ export default function TreeRow({
                         defaultValue={currentName}
                     />
                 ) : (
-                    <span className={styles['tree-label']}>{children}</span>
+                    <>
+                        <span className={styles['tree-label']}>{children}</span>
+                        {fromAdmin && isPrivateFolder && (
+                            <span className={styles['tree-status-badge']} title="私密文件夹">
+                                <SiteIcon name="lock" size={12}></SiteIcon>
+                            </span>
+                        )}
+                    </>
                 )}
             </div>
 
@@ -199,15 +217,18 @@ export default function TreeRow({
                     name={currentName}
                     hasArrow={hasArrow}
                     visible={mouseIn}
+                    folderStatus={folderStatus}
                     onRename={onRenameStart}
                     onCreateArticle={() => void onCreateArticle()}
                     onCreateFolder={() => void onCreateFolder()}
                     onDeleteArticle={onDeleteArticle}
                     onDeleteFolder={onDeleteFolder}
+                    onToggleFolderStatus={onToggleFolderStatus}
                     createArticleLoading={createArticleRequest.loading}
                     createFolderLoading={createFolderRequest.loading}
                     deleteArticleLoading={deleteArticleRequest.loading}
                     deleteFolderLoading={deleteFolderRequest.loading}
+                    setFolderStatusLoading={setFolderStatusRequest.loading}
                 ></TreeRowActions>
             )}
         </div>

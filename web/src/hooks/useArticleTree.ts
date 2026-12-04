@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useArticlesStore } from '@/stores/articles';
 import type { TreeNode } from '@/types/article-tree';
+import type { FolderVisibility } from '@/types/folders';
 import {
     createArticle,
     deleteArticle as deleteArticleApi,
@@ -12,6 +13,7 @@ import {
     deleteFolder as deleteFolderApi,
     getFolderChildren,
     renameFolder,
+    setFolderStatus as setFolderStatusApi,
 } from '@/api/folders';
 import { useRequest } from './useRequest';
 
@@ -134,6 +136,13 @@ async function deleteFolderNode(id: string) {
     useArticlesStore.getState().removeFolderNode(id);
 }
 
+/** 修改文件夹状态，成功后同步目录树节点的可见性标记 */
+async function updateFolderStatusNode(id: string, status: FolderVisibility) {
+    await setFolderStatusApi({ id, status });
+
+    useArticlesStore.getState().updateFolderVisibility(id, status);
+}
+
 export function useArticleTree() {
     // 渲染要用的源数据只订阅这一个字段，选择器里不生成新对象
     const folders = useArticlesStore((state) => state.folders);
@@ -149,6 +158,7 @@ export function useArticleTree() {
     const renameFolderRequest = useRequest(renameFolderNode);
     const deleteArticleRequest = useRequest(deleteArticleNode);
     const deleteFolderRequest = useRequest(deleteFolderNode);
+    const setFolderStatusRequest = useRequest(updateFolderStatusNode);
     const { run } = folderChildrenRequest;
 
     /** 有缓存的情况下，根据当前文件夹id找到所有子节点 */
@@ -198,5 +208,6 @@ export function useArticleTree() {
         renameFolderRequest,
         deleteArticleRequest,
         deleteFolderRequest,
+        setFolderStatusRequest,
     };
 }

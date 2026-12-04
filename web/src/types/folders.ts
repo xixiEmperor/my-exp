@@ -3,6 +3,9 @@ import type { TreeNode } from './article-tree';
 /** 未缓存 | 加载中 | 加载完成（包括空文件夹） | 加载失败 */
 export type FolderStatus = 'idle' | 'loading' | 'loaded' | 'error';
 
+/** 文件夹可见性状态，vip 态目前仅预留 */
+export type FolderVisibility = 'published' | 'private' | 'vip';
+
 export interface Folder {
     /** 文件夹 id */
     id: string;
@@ -21,6 +24,7 @@ export interface FolderResp {
     id: string;
     name: string;
     parentId: string | null;
+    status: FolderVisibility;
 }
 
 export interface CreateFolderReq {
@@ -31,6 +35,12 @@ export interface CreateFolderReq {
 export interface RenameFolderReq {
     id: string;
     name: string;
+}
+
+/** 设置文件夹状态请求体 */
+export interface SetFolderStatusReq {
+    id: string;
+    status: FolderVisibility;
 }
 
 export type GetFolderChildrenResp = FolderResp[];
