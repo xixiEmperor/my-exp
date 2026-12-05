@@ -1,0 +1,149 @@
+// 图片预览遮罩：层级高于文章预览弹窗（z-index: 80），确保在后台预览页里点图也能盖在最上层。
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 24px 88px;
+    background: color-mix(in srgb, #141210 78%, transparent);
+    backdrop-filter: blur(8px);
+    animation: fadeIn 0.16s ease-out;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+.stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.image {
+    max-width: 92vw;
+    max-height: calc(100vh - 136px);
+    object-fit: contain;
+    border-radius: var(--r-md, 10px);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    user-select: none;
+    touch-action: none;
+    cursor: zoom-in;
+    // 非拖拽态保留平滑缩放过渡，拖拽态关闭过渡确保跟手。
+    transition: transform 0.16s ease-out;
+    will-change: transform;
+
+    &[data-zoomed='true'] {
+        cursor: grab;
+    }
+
+    &[data-dragging='true'] {
+        cursor: grabbing;
+        transition: none;
+    }
+}
+
+.caption {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: min(640px, calc(100vw - 48px));
+    padding: 6px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--paper-2) 88%, transparent);
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+
+// 底部悬浮控制条，样式与站点面板边框和主题变量保持一致。
+.toolbar {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--paper-2) 92%, transparent);
+    box-shadow: var(--shadow, 0 12px 32px rgba(0, 0, 0, 0.35));
+    backdrop-filter: blur(10px);
+}
+
+.toolButton {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 999px;
+    color: var(--muted);
+    background: transparent;
+    cursor: pointer;
+    transition:
+        color 0.16s,
+        background-color 0.16s;
+
+    :global(svg) {
+        width: 16px;
+        height: 16px;
+    }
+
+    &:hover:not(:disabled) {
+        color: var(--ink);
+        background: var(--paper-3);
+    }
+
+    &:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+    }
+}
+
+.scaleLabel {
+    min-width: 52px;
+    height: 34px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 999px;
+    color: var(--ink);
+    background: transparent;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: background-color 0.16s;
+
+    &:hover {
+        background: var(--paper-3);
+    }
+}
+
+.divider {
+    width: 1px;
+    height: 16px;
+    margin: 0 2px;
+    background: var(--line);
+}

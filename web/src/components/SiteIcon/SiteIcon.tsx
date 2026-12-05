@@ -64,6 +64,9 @@ import {
     FolderTree,
     GitBranch,
     ImagePlus,
+    RotateCcw,
+    ZoomIn,
+    ZoomOut,
     type LucideIcon,
 } from 'lucide-react';
 import styles from './SiteIcon.module.scss';
@@ -120,6 +123,9 @@ const icons = {
     createFolder: FolderPlus,
     renameFile: SavePen,
     image: ImagePlus,
+    zoomIn: ZoomIn,
+    zoomOut: ZoomOut,
+    reset: RotateCcw,
     renameFolder: FolderPen,
 
     // 编辑器工具栏用：存草稿和发布各留一个语义化的名字

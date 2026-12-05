@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import { useCallback, useMemo, useState, type ComponentProps } from 'react';
 import { useUIStore } from '@/stores/ui';
 import Markdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -6,12 +6,18 @@ import rehypeSlug from 'rehype-slug';
 import rehypeHighlight from 'rehype-highlight';
 import 'highlight.js/styles/github-dark.css';
 import styles from './MarkdownReadonly.module.scss';
+import ImageLightbox from './ImageLightbox';
 import MermaidDiagram from './MermaidDiagram';
 import { remarkArticleSeparator, urlTransform } from '../../utils/markdown-plugin';
 
 interface Props {
     isPreview?: boolean;
     content: string;
+}
+
+interface PreviewImage {
+    src: string;
+    alt?: string;
 }
 
 // 直接从组件类型里取插件字段的类型，不用额外依赖 unified 的类型包
@@ -27,7 +33,7 @@ const rehypePlugins: MarkdownProps['rehypePlugins'] = [
 ];
 
 // 分隔提示使用站点已有的登录入口，按钮支持键盘操作。
-const markdownComponents: MarkdownProps['components'] = {
+const baseMarkdownComponents: MarkdownProps['components'] = {
     // 从原始代码节点读取文本，避免代码高亮影响图表解析。
     pre: ({ node, children, ...props }) => {
         const code = node?.children[0];
@@ -84,14 +90,64 @@ const markdownComponents: MarkdownProps['components'] = {
 };
 
 export default function MarkdownReadonly({ content, isPreview = false }: Props) {
+    const [previewImage, setPreviewImage] = useState<PreviewImage | null>(null);
+
+    const openImagePreview = useCallback((src: string, alt?: string) => {
+        setPreviewImage({ src, alt });
+    }, []);
+
+    const closeImagePreview = useCallback(() => {
+        setPreviewImage(null);
+    }, []);
+
+    // 仅依赖稳定的 openImagePreview 回调，确保开关预览弹窗时不触发整篇 Markdown 和 Mermaid 重渲染。
+    const components = useMemo<MarkdownProps['components']>(
+        () => ({
+            ...baseMarkdownComponents,
+            img: ({ className, src, alt, ...props }) => {
+                const mergedClassName = className
+                    ? `${styles.previewImage} ${className}`
+                    : styles.previewImage;
+
+                return (
+                    <img
+                        {...props}
+                        src={src}
+                        alt={alt}
+                        loading="lazy"
+                        className={mergedClassName}
+                        onClick={(event) => {
+                            // 包在链接里的图片（如徽章）优先走链接跳转，不弹出图片预览。
+                            if (!src || event.currentTarget.closest('a')) {
+                                return;
+                            }
+
+                            openImagePreview(src, alt);
+                        }}
+                    />
+                );
+            },
+        }),
+        [openImagePreview],
+    );
+
     return (
-        <Markdown
-            remarkPlugins={remarkPlugins}
-            rehypePlugins={rehypePlugins}
-            components={markdownComponents}
-            urlTransform={isPreview ? urlTransform : defaultUrlTransform}
-        >
-            {content}
-        </Markdown>
+        <>
+            <Markdown
+                remarkPlugins={remarkPlugins}
+                rehypePlugins={rehypePlugins}
+                components={components}
+                urlTransform={isPreview ? urlTransform : defaultUrlTransform}
+            >
+                {content}
+            </Markdown>
+            {previewImage && (
+                <ImageLightbox
+                    src={previewImage.src}
+                    alt={previewImage.alt}
+                    onClose={closeImagePreview}
+                />
+            )}
+        </>
     );
 }

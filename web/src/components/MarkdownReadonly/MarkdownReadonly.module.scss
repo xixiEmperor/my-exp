@@ -73,3 +73,13 @@
     pointer-events: none;
     user-select: none;
 }
+
+/* 可点击放大预览的正文图片：鼠标悬停时提示放大光标。 */
+.previewImage {
+    cursor: zoom-in;
+    transition: opacity 0.16s ease;
+
+    &:hover {
+        opacity: 0.94;
+    }
+}
