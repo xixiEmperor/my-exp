@@ -2,3 +2,17 @@
 export const SPLIT_FLAG = '<ArticleSeparator />';
 
 export const CDN_BASE_URL = 'https://static.swifthire.top';
+
+// 与后端 server/internal/constant/upload.go 中的 MaxImageBytes 保持一致（10MB）。
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+// 允许插入的图片 MIME 类型；bmp 会在前端转为 webp 后再上传。
+export const ALLOWED_IMAGE_TYPES = new Set([
+    'image/png',
+    'image/jpeg',
+    'image/webp',
+    'image/gif',
+    'image/bmp',
+]);
+
+export const IMAGE_FILE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';

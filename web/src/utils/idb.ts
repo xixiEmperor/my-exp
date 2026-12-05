@@ -46,16 +46,14 @@ export const initDB = async () => {
 };
 
 /** 添加缓存 */
-export const addCache = (value: DBValue) => {
+export const addCache = async (value: DBValue) => {
     if (!db) {
         console.warn('IndexedDB 没有初始化，不做处理');
 
-        return; // 这里返回 true ，外界不处理
+        return;
     }
 
-    const tx = db?.transaction('images', 'readwrite');
-    const { store } = tx;
-    store.add(value);
+    await db.put('images', value);
 };
 
 /** 清理缓存 */
@@ -82,15 +80,18 @@ export const getByImageId = (imageId: string) => {
     return db.getFromIndex('images', 'by-imageId', imageId);
 };
 
-/** 通过 hash 进行查找 */
-export const getByHash = (hash: string) => {
+/** 按文章 + hash 查找缓存，避免跨文章复用未上传图片的 CDN URL */
+export const getByArticleHash = async (articleId: string, hash: string) => {
     if (!db) {
         console.warn('IndexedDB 没有初始化，不做处理');
 
-        return; // 这里返回 true ，外界不处理
+        return;
     }
 
-    return db.getFromIndex('images', 'by-hash', hash);
+    // 同 hash 可能在不同文章下各存一条，按 articleId: 前缀只命中当前文章的记录。
+    const matches = await db.getAllFromIndex('images', 'by-hash', hash);
+
+    return matches.find((item) => item.id.startsWith(`${articleId}:`));
 };
 
 /** 通过 articleId 进行查找 */
@@ -98,11 +99,11 @@ export const getByArticleId = async (articleId: string) => {
     if (!db) {
         console.warn('IndexedDB 没有初始化，不做处理');
 
-        return; // 这里返回 true ，外界不处理
+        return;
     }
 
-    // 先查询所有结果，再过滤出所有以传入文章id开头的value
+    // 先查询所有结果，再过滤出所有以传入文章id开头（带上分隔冒号防前缀冲突）的value
     return (await db.getAll('images')).filter((item) => {
-        return item.id.startsWith(articleId);
+        return item.id.startsWith(`${articleId}:`);
     });
 };

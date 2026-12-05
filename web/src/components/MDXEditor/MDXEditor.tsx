@@ -6,6 +6,8 @@ import { extractToc } from '@/utils/markdownToc';
 import { normalizeArticleSeparator } from './ArticleSeparator';
 import MarkdownSourceEditor, { type MarkdownSourceMethods } from './MarkdownSourceEditor';
 import InsertArticleSeparator, { articleSeparatorExtensions } from './InsertArticleSeparator';
+import InsertImageButton from './InsertImageButton';
+import { imagePasteExtension } from './imageInputExtensions';
 import ConfirmDialog from '../ConfirmDialog/ConfirmDialog';
 import ArticleMeta from '../ArticleMeta/ArticleMeta';
 import { toast } from '@/utils/toast';
@@ -15,6 +17,7 @@ import MDXToolbar from './MDXToolbar';
 import { useDraft } from './useDraft';
 import { useArticlePreview } from '@/hooks/useArticlePreview';
 import { useArticles } from '@/hooks/useArticles';
+import { useImageInsert } from '@/hooks/useImageInsert';
 import { useArticlesStore } from '@/stores/articles';
 import { initDB, getByArticleId } from '@/utils/idb';
 import { resolveArticleSyncStatus } from '@/utils/articleStatus';
@@ -35,7 +38,21 @@ export default function MDWriteComponent({ article }: Props) {
 
     // 每个编辑器各自保存源码实例，扩展只初始化一次。
     const sourceViewRef = useRef<EditorView | null>(null);
-    const sourceExtensions = useMemo(() => articleSeparatorExtensions(sourceViewRef), []);
+    const { insertImages, uploading: imageUploading } = useImageInsert({
+        viewRef: sourceViewRef,
+        articleId,
+    });
+    // 通过 ref 持有最新插入回调，避免 articleId 变化时重算 sourceExtensions 导致销毁重建编辑器。
+    const insertImagesRef = useRef(insertImages);
+
+    useEffect(() => {
+        insertImagesRef.current = insertImages;
+    }, [insertImages]);
+
+    const sourceExtensions = useMemo(
+        () => [...articleSeparatorExtensions(sourceViewRef), imagePasteExtension(insertImagesRef)],
+        [],
+    );
     const normalizedContent = normalizeArticleSeparator(content);
 
     // 订阅数据库里的真实文章实体，用来对比本地草稿和数据库正文是否有差异
@@ -162,6 +179,13 @@ export default function MDWriteComponent({ article }: Props) {
                 {/* 状态栏只管展示，具体动作回调给下面的保存流程 */}
                 <MDXToolbar
                     syncStatus={syncStatus}
+                    imageButton={
+                        <InsertImageButton
+                            disabled={updateArticleRequest.loading}
+                            uploading={imageUploading}
+                            onSelectFiles={insertImages}
+                        />
+                    }
                     separatorButton={
                         <InsertArticleSeparator
                             viewRef={sourceViewRef}

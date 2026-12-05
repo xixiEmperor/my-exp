@@ -63,6 +63,7 @@ import {
     Eye,
     FolderTree,
     GitBranch,
+    ImagePlus,
     type LucideIcon,
 } from 'lucide-react';
 import styles from './SiteIcon.module.scss';
@@ -118,6 +119,7 @@ const icons = {
     createFile: FilePlus,
     createFolder: FolderPlus,
     renameFile: SavePen,
+    image: ImagePlus,
     renameFolder: FolderPen,
 
     // 编辑器工具栏用：存草稿和发布各留一个语义化的名字

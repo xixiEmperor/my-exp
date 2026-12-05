@@ -6,7 +6,8 @@ import style from './MDXToolbar.module.scss';
 interface Props {
     // 当前文章的五种同步状态，展示在标题右侧
     syncStatus: ArticleStatusMeta;
-    // 自定义分隔符按钮由编辑器提供，工具栏只负责摆放。
+    // 自定义按钮由编辑器提供，工具栏只负责摆放。
+    imageButton: ReactNode;
     separatorButton: ReactNode;
     // 点预览，打开预览页
     onPreview: () => void;
@@ -22,6 +23,7 @@ export default function MDXToolbar({
     onPreview,
     onSaveDraft,
     onPublish,
+    imageButton,
     separatorButton,
 }: Props) {
     return (
@@ -40,19 +42,25 @@ export default function MDXToolbar({
                 </span>
             </div>
             <div className={style.toolbar}>
-                {separatorButton}
-                <button type="button" className={style.previewButton} onClick={onPreview}>
-                    <SiteIcon name="book" />
-                    <span>预览</span>
-                </button>
-                <button type="button" className={style.draftButton} onClick={onSaveDraft}>
-                    <SiteIcon name="save" />
-                    <span>保存为草稿</span>
-                </button>
-                <button type="button" className={style.publishButton} onClick={onPublish}>
-                    <SiteIcon name="publish" />
-                    <span>发布为正文</span>
-                </button>
+                <div className={style.toolGroup}>
+                    {imageButton}
+                    {separatorButton}
+                </div>
+                <span className={style.divider} aria-hidden="true" />
+                <div className={style.actionGroup}>
+                    <button type="button" className={style.previewButton} onClick={onPreview}>
+                        <SiteIcon name="book" />
+                        <span>预览</span>
+                    </button>
+                    <button type="button" className={style.draftButton} onClick={onSaveDraft}>
+                        <SiteIcon name="save" />
+                        <span>保存为草稿</span>
+                    </button>
+                    <button type="button" className={style.publishButton} onClick={onPublish}>
+                        <SiteIcon name="publish" />
+                        <span>发布为正文</span>
+                    </button>
+                </div>
             </div>
         </div>
     );

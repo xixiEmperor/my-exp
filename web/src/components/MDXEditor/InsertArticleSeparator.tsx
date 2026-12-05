@@ -85,7 +85,7 @@ export default function InsertArticleSeparator({
     return (
         <button
             type="button"
-            className={style.previewButton}
+            className={style.toolButton}
             disabled={disabled}
             onMouseDown={(event) => event.preventDefault()}
             onClick={insert}

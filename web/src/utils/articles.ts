@@ -12,6 +12,49 @@ export async function toWebp(file: File): Promise<File> {
     });
 }
 
+/** 通过 RIFF/WEBP/VP8X 文件头判断 WebP 是否包含动画帧，避免 canvas 压缩丢帧 */
+export async function isAnimatedWebp(file: Blob): Promise<boolean> {
+    // 只需要前 21 字节即可读到 VP8X 块的标志位，无需把整张图读进内存。
+    const buffer = await file.slice(0, 21).arrayBuffer();
+
+    if (buffer.byteLength < 21) {
+        return false;
+    }
+
+    const bytes = new Uint8Array(buffer);
+    // 校验 4 字节 FourCC 标识（0..3: RIFF，8..11: WEBP，12..15: VP8X）。
+    const matchesFourCC = (offset: number, fourCC: string) =>
+        bytes[offset] === fourCC.charCodeAt(0) &&
+        bytes[offset + 1] === fourCC.charCodeAt(1) &&
+        bytes[offset + 2] === fourCC.charCodeAt(2) &&
+        bytes[offset + 3] === fourCC.charCodeAt(3);
+
+    if (!matchesFourCC(0, 'RIFF') || !matchesFourCC(8, 'WEBP') || !matchesFourCC(12, 'VP8X')) {
+        return false;
+    }
+
+    // 偏移 20 为 VP8X 标志字节，第 1 位（值为 2）为 1 时表示动画 WebP。
+    return Math.floor(bytes[20] / 2) % 2 === 1;
+}
+
+/** 静态图压缩转 webp，GIF 和动画 WebP 保持原样以保留帧动画 */
+export async function prepareImage(file: File): Promise<{ blob: Blob; ext: 'webp' | 'gif' }> {
+    // GIF 经 canvas 重绘只保留第一帧，直接原样返回并保留 .gif 后缀。
+    if (file.type === 'image/gif') {
+        return { blob: file, ext: 'gif' };
+    }
+
+    // 动画 WebP 同样不能走 canvas 压缩，原样保留 .webp 后缀。
+    if (file.type === 'image/webp' && (await isAnimatedWebp(file))) {
+        return { blob: file, ext: 'webp' };
+    }
+
+    // 其余静态图片统一压缩转为 webp。
+    const webpFile = await toWebp(file);
+
+    return { blob: webpFile, ext: 'webp' };
+}
+
 export const subUrls = (markdown: string) => {
     const reg = /!\[[^\]]*\]\(([^)]+)\)/g;
 

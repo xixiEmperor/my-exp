@@ -1,4 +1,4 @@
-// 编辑器上方的工具栏，右侧依次是存草稿、发布和预览。
+// 编辑器上方的工具栏，左侧展示标题与同步状态，右侧分为插入工具组与保存发布操作组。
 // 往下翻正文时它固定在站点顶栏下沿，操作入口始终在手边。
 .bar {
     position: sticky;
@@ -8,7 +8,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 12px 16px;
+    padding: 10px 14px;
     border: 1px solid var(--line);
     border-radius: var(--r-lg) var(--r-lg) 0 0;
     // 吸顶后必须有实底，不然滚过去的编辑器内容会从工具栏中间透出来。
@@ -18,19 +18,21 @@
     background-image: var(--page-glow);
     background-attachment: fixed;
 
-    // 左侧的模块标签和本地缓存状态放在一组，状态变长时也不会挤走右侧按钮
+    // 左侧标题和同步状态上下紧排，占用横向空间小，避免挤压右侧按钮。
     .meta {
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 4px 10px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        flex-shrink: 0;
         min-width: 0;
 
         .label {
             color: var(--muted-2);
-            font-size: 12px;
+            font-size: 11px;
             font-weight: 800;
-            letter-spacing: 0.1em;
+            letter-spacing: 0.08em;
+            line-height: 1.3;
         }
 
         // 缓存状态用一个小圆点当前缀，颜色跟着写入阶段变化
@@ -40,6 +42,8 @@
             gap: 5px;
             color: var(--muted-2);
             font-size: 12px;
+            line-height: 1.3;
+            white-space: nowrap;
 
             // 没有状态文案时不显示孤立圆点，避免看起来像未结束的保存。
             &:empty {
@@ -78,63 +82,107 @@
 
     .toolbar {
         display: flex;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         align-items: center;
         justify-content: flex-end;
         gap: 8px;
+        min-width: 0;
 
-        // 三个按钮共用尺寸、图标间距和过渡，下面的变体只负责换颜色
+        .toolGroup,
+        .actionGroup {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        // 分隔编辑插入工具与预览/保存/发布动作，建立清晰的视觉分组。
+        .divider {
+            width: 1px;
+            height: 16px;
+            flex-shrink: 0;
+            background: var(--line);
+        }
+
+        // 所有按钮统一采用紧凑的 32px 工具栏高度，桌面端保持单行排布。
+        .toolButton,
         .previewButton,
         .draftButton,
         .publishButton {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            padding: 7px 12px;
-            min-height: 44px;
+            justify-content: center;
+            gap: 5px;
+            height: 32px;
+            padding: 0 10px;
             border: 1px solid transparent;
-            border-radius: 9px;
+            border-radius: 7px;
             font-size: 12px;
-            font-weight: 800;
+            font-weight: 700;
+            line-height: 1;
+            white-space: nowrap;
+            cursor: pointer;
             transition:
-                background-color 0.2s,
-                box-shadow 0.2s,
-                color 0.2s,
-                transform 0.2s,
-                filter 0.2s;
+                background-color 0.18s,
+                border-color 0.18s,
+                box-shadow 0.18s,
+                color 0.18s,
+                transform 0.18s,
+                filter 0.18s;
 
             :global(svg) {
-                width: 15px;
-                height: 15px;
+                width: 14px;
+                height: 14px;
+                flex-shrink: 0;
+            }
+
+            &:disabled {
+                opacity: 0.45;
+                cursor: not-allowed;
+                pointer-events: none;
             }
         }
 
-        .previewButton {
-            border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
-            color: var(--accent-deep);
-            background: var(--paper);
+        // 编辑辅助按钮（插入图片、插入分隔符）采用轻量无边框样式，避免喧宾夺主。
+        .toolButton {
+            padding: 0 9px;
+            color: var(--muted);
+            background: transparent;
 
             &:hover {
-                background: var(--accent-soft);
-                box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 10%, transparent);
+                border-color: var(--line);
+                color: var(--ink);
+                background: var(--paper-2);
             }
         }
 
-        // 草稿是次要动作，用中性色和预览的强调色拉开层次
+        // 预览按钮用淡强调描边，作为辅助操作与发布主操作的中间层级。
+        .previewButton {
+            border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+            color: var(--accent-deep);
+            background: transparent;
+
+            &:hover {
+                border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+                background: var(--accent-soft);
+            }
+        }
+
+        // 草稿是次要持久化动作，用中性边框和底色承接。
         .draftButton {
             border-color: var(--line);
             color: var(--muted);
             background: var(--paper-2);
 
             &:hover {
+                border-color: color-mix(in srgb, var(--ink) 20%, var(--line));
                 color: var(--ink);
                 background: var(--paper-3);
             }
         }
 
-        // 发布是主操作，和登录按钮共用同一套强调色渐变
+        // 发布是唯一实心主操作，保持最清晰的视觉重心。
         .publishButton {
-            // 主操作用实色强调底，保证纸张与暖岩主题下文字都有足够对比度。
+            padding: 0 12px;
             color: var(--action-ink, var(--bg));
             background: var(--accent);
 
@@ -145,13 +193,25 @@
         }
     }
 
-    // 窄屏放不下标签和三个按钮，让工具栏整体换行，别把按钮挤出去
-    @media (max-width: 700px) {
+    // 较窄视口下允许工具栏整体折到第二行，避免按钮被压缩或单个掉行。
+    @media (max-width: 780px) {
         flex-wrap: wrap;
+        gap: 10px;
+
+        .meta {
+            flex-direction: row;
+            align-items: center;
+            gap: 10px;
+        }
 
         .toolbar {
             width: 100%;
+            flex-wrap: wrap;
             justify-content: flex-start;
+
+            .divider {
+                display: none;
+            }
         }
     }
 }
