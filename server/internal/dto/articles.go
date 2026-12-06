@@ -42,3 +42,8 @@ type MoveArticleReq struct {
 	ID       string `json:"id"`
 	FolderID string `json:"folder_id"`
 }
+
+// UploadArticleVideoResp 返回上传到 R2 后的公开 CDN 地址。
+type UploadArticleVideoResp struct {
+	URL string `json:"url"`
+}

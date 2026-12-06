@@ -254,6 +254,55 @@ func (s *ArticlesService) UpdateArticle(
 	return article, nil
 }
 
+// UploadArticleVideo 校验并上传单条文章视频到 R2，返回可供正文引用的公开 CDN 地址。
+func (s *ArticlesService) UploadArticleVideo(
+	c context.Context,
+	articleID string,
+	header *multipart.FileHeader,
+) (dto.UploadArticleVideoResp, error) {
+	id := strings.TrimSpace(articleID)
+	if id == "" || strings.ContainsAny(id, "/\\?#%\x00\r\n") || id == "." || id == ".." {
+		return dto.UploadArticleVideoResp{}, ErrArticleInvalidID
+	}
+	if header == nil || header.Size <= 0 {
+		return dto.UploadArticleVideoResp{}, ErrArticleEmptyVideo
+	}
+	if header.Size > cons.MaxVideoBytes {
+		return dto.UploadArticleVideoResp{}, ErrArticleVideoTooLarge
+	}
+
+	file, err := header.Open()
+	if err != nil {
+		return dto.UploadArticleVideoResp{}, fmt.Errorf("%w: %w", ErrArticleVideoOpenFailed, err)
+	}
+	defer file.Close()
+
+	contentType, ext, issue, validationErr := utils.VideoContentType(file)
+	if issue != utils.ArticleValid {
+		return dto.UploadArticleVideoResp{}, errors.Join(articleValidationErrors[issue], validationErr)
+	}
+
+	if _, err := s.artiRepo.FindArticleBriefByID(c, id); err != nil {
+		return dto.UploadArticleVideoResp{}, articleNotFound(err)
+	}
+	if s.r2Svc == nil {
+		return dto.UploadArticleVideoResp{}, ErrR2NotConfigured
+	}
+
+	videoID, err := gonanoid.New()
+	if err != nil {
+		return dto.UploadArticleVideoResp{}, err
+	}
+	key := fmt.Sprintf("my-exp/%s/%s.%s", id, videoID, ext)
+	if _, err := s.r2Svc.UploadFile(c, key, file, contentType); err != nil {
+		return dto.UploadArticleVideoResp{}, fmt.Errorf("%w: 上传 %s: %w", ErrCDNPostFailed, key, err)
+	}
+
+	return dto.UploadArticleVideoResp{
+		URL: cons.CDN_BASE_URL + "/" + key,
+	}, nil
+}
+
 // 重命名文章标题，返回实际保存的标题
 func (s *ArticlesService) RenameArticle(c context.Context, article_id, title string) (dto.RenameArticleResp, error) {
 	// 标识和名称都属于业务参数，放在业务层统一校验。

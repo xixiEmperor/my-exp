@@ -5,8 +5,11 @@ import MarkdownToc from '../MarkdownToc/MarkdownToc';
 import { extractToc } from '@/utils/markdownToc';
 import { normalizeArticleSeparator } from './ArticleSeparator';
 import MarkdownSourceEditor, { type MarkdownSourceMethods } from './MarkdownSourceEditor';
-import InsertArticleSeparator, { articleSeparatorExtensions } from './InsertArticleSeparator';
-import InsertImageButton from './InsertImageButton';
+import {
+    articleSeparatorExtensions,
+    insertArticleSeparator,
+} from './InsertArticleSeparator';
+import InsertMenu from './InsertMenu';
 import { imagePasteExtension } from './imageInputExtensions';
 import ConfirmDialog from '../ConfirmDialog/ConfirmDialog';
 import ArticleMeta from '../ArticleMeta/ArticleMeta';
@@ -18,6 +21,7 @@ import { useDraft } from './useDraft';
 import { useArticlePreview } from '@/hooks/useArticlePreview';
 import { useArticles } from '@/hooks/useArticles';
 import { useImageInsert } from '@/hooks/useImageInsert';
+import { useVideoInsert } from '@/hooks/useVideoInsert';
 import { useArticlesStore } from '@/stores/articles';
 import { initDB, getByArticleId } from '@/utils/idb';
 import { resolveArticleSyncStatus } from '@/utils/articleStatus';
@@ -39,6 +43,10 @@ export default function MDWriteComponent({ article }: Props) {
     // 每个编辑器各自保存源码实例，扩展只初始化一次。
     const sourceViewRef = useRef<EditorView | null>(null);
     const { insertImages, uploading: imageUploading } = useImageInsert({
+        viewRef: sourceViewRef,
+        articleId,
+    });
+    const { insertVideo, uploading: videoUploading } = useVideoInsert({
         viewRef: sourceViewRef,
         articleId,
     });
@@ -179,17 +187,15 @@ export default function MDWriteComponent({ article }: Props) {
                 {/* 状态栏只管展示，具体动作回调给下面的保存流程 */}
                 <MDXToolbar
                     syncStatus={syncStatus}
-                    imageButton={
-                        <InsertImageButton
+                    actionsDisabled={updateArticleRequest.loading || videoUploading}
+                    insertMenu={
+                        <InsertMenu
                             disabled={updateArticleRequest.loading}
-                            uploading={imageUploading}
-                            onSelectFiles={insertImages}
-                        />
-                    }
-                    separatorButton={
-                        <InsertArticleSeparator
-                            viewRef={sourceViewRef}
-                            disabled={updateArticleRequest.loading}
+                            uploadingImage={imageUploading}
+                            uploadingVideo={videoUploading}
+                            onSelectImages={insertImages}
+                            onSelectVideo={insertVideo}
+                            onInsertSeparator={() => insertArticleSeparator(sourceViewRef.current)}
                         />
                     }
                     onPreview={() => void openPreview(draft)}

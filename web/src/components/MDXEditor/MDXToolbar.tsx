@@ -6,9 +6,10 @@ import style from './MDXToolbar.module.scss';
 interface Props {
     // 当前文章的五种同步状态，展示在标题右侧
     syncStatus: ArticleStatusMeta;
-    // 自定义按钮由编辑器提供，工具栏只负责摆放。
-    imageButton: ReactNode;
-    separatorButton: ReactNode;
+    // 收纳图片、视频和分隔符的统一下拉插入入口
+    insertMenu: ReactNode;
+    // 保存或视频上传进行中时暂时禁用保存发布，避免提交不完整内容
+    actionsDisabled?: boolean;
     // 点预览，打开预览页
     onPreview: () => void;
     // 点保存为草稿
@@ -20,11 +21,11 @@ interface Props {
 /** 编辑器头部的状态栏。只负责展示和把点击事件抛给父组件，自身不持有任何状态 */
 export default function MDXToolbar({
     syncStatus,
+    insertMenu,
+    actionsDisabled = false,
     onPreview,
     onSaveDraft,
     onPublish,
-    imageButton,
-    separatorButton,
 }: Props) {
     return (
         // 这一栏吸顶，往下翻正文时预览和保存仍然点得到
@@ -42,23 +43,37 @@ export default function MDXToolbar({
                 </span>
             </div>
             <div className={style.toolbar}>
-                <div className={style.toolGroup}>
-                    {imageButton}
-                    {separatorButton}
-                </div>
+                <div className={style.toolGroup}>{insertMenu}</div>
                 <span className={style.divider} aria-hidden="true" />
                 <div className={style.actionGroup}>
-                    <button type="button" className={style.previewButton} onClick={onPreview}>
+                    <button
+                        type="button"
+                        className={style.previewButton}
+                        onClick={onPreview}
+                        title="预览当前排版与媒体渲染效果"
+                    >
                         <SiteIcon name="book" />
                         <span>预览</span>
                     </button>
-                    <button type="button" className={style.draftButton} onClick={onSaveDraft}>
+                    <button
+                        type="button"
+                        className={style.draftButton}
+                        disabled={actionsDisabled}
+                        onClick={onSaveDraft}
+                        title="保存为草稿，仅登录后自己可见"
+                    >
                         <SiteIcon name="save" />
-                        <span>保存为草稿</span>
+                        <span>存草稿</span>
                     </button>
-                    <button type="button" className={style.publishButton} onClick={onPublish}>
+                    <button
+                        type="button"
+                        className={style.publishButton}
+                        disabled={actionsDisabled}
+                        onClick={onPublish}
+                        title="发布为正文，知识库公开可见"
+                    >
                         <SiteIcon name="publish" />
-                        <span>发布为正文</span>
+                        <span>发布</span>
                     </button>
                 </div>
             </div>

@@ -83,3 +83,17 @@
         opacity: 0.94;
     }
 }
+
+/* 正文视频播放器：宽度贴合正文栏，限制最大高度避免竖屏视频占满多屏。 */
+.videoWrap {
+    margin: 24px 0;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #000;
+}
+
+.video {
+    display: block;
+    width: 100%;
+    max-height: 70vh;
+}

@@ -29,8 +29,33 @@ const remarkPlugins: MarkdownProps['remarkPlugins'] = [remarkGfm, remarkArticleS
 // rehype-slug 给标题补 id，右侧目录里的锚点链接才能跳到对应位置
 const rehypePlugins: MarkdownProps['rehypePlugins'] = [
     rehypeSlug,
-    [rehypeHighlight, { ignore: ['mermaid'] }],
+    [rehypeHighlight, { ignore: ['mermaid', 'video'] }],
 ];
+
+// 仅放行 http(s) 与站内相对路径，拦截非法协议或协议相对地址。
+function resolveVideoUrl(source: string): string | null {
+    const trimmed = source.trim();
+
+    if (!trimmed) {
+        return null;
+    }
+
+    if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+        return trimmed;
+    }
+
+    try {
+        const parsed = new URL(trimmed);
+
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+            return parsed.toString();
+        }
+    } catch {
+        return null;
+    }
+
+    return null;
+}
 
 // 分隔提示使用站点已有的登录入口，按钮支持键盘操作。
 const baseMarkdownComponents: MarkdownProps['components'] = {
@@ -54,6 +79,29 @@ const baseMarkdownComponents: MarkdownProps['components'] = {
                 .join('');
 
             return <MermaidDiagram source={source} />;
+        }
+
+        if (code?.type === 'element' && code.tagName === 'code' && language === 'video') {
+            const source = code.children
+                .map((child) => (child.type === 'text' ? child.value : ''))
+                .join('');
+            const src = resolveVideoUrl(source);
+
+            if (!src) {
+                return <pre {...props}>{children}</pre>;
+            }
+
+            return (
+                <div className={styles.videoWrap}>
+                    <video
+                        className={styles.video}
+                        src={src}
+                        controls
+                        preload="metadata"
+                        playsInline
+                    />
+                </div>
+            );
         }
 
         if (language) {

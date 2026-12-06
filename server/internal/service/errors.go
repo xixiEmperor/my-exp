@@ -17,6 +17,11 @@ var (
 	ErrArticleCorruptImage     = fmt.Errorf("%w: 图片内容无效", ErrArticleValidation)
 	ErrArticleImageOpenFailed  = errors.New("打开上传图片失败")
 	ErrArticleImageReadFailed  = errors.New("读取上传图片失败")
+	ErrArticleEmptyVideo       = fmt.Errorf("%w: 视频不能为空", ErrArticleValidation)
+	ErrArticleVideoTooLarge    = fmt.Errorf("%w: 单个视频不能超过 50MB", ErrArticleValidation)
+	ErrArticleUnsupportedVideo = fmt.Errorf("%w: 只允许 MP4、WebM 视频", ErrArticleValidation)
+	ErrArticleVideoOpenFailed  = errors.New("打开上传视频失败")
+	ErrArticleVideoReadFailed  = errors.New("读取上传视频失败")
 
 	ErrInvalidDirectoryID  = errors.New("目录标识不能为空")
 	ErrInvalidResourceID   = errors.New("资源标识不能为空")
@@ -51,4 +56,9 @@ var articleValidationErrors = map[utils.ArticleValidationIssue]error{
 	utils.ArticleCorruptImage:     ErrArticleCorruptImage,
 	utils.ArticleImageOpenFailed:  ErrArticleImageOpenFailed,
 	utils.ArticleImageReadFailed:  ErrArticleImageReadFailed,
+	utils.ArticleEmptyVideo:       ErrArticleEmptyVideo,
+	utils.ArticleVideoTooLarge:    ErrArticleVideoTooLarge,
+	utils.ArticleUnsupportedVideo: ErrArticleUnsupportedVideo,
+	utils.ArticleVideoOpenFailed:  ErrArticleVideoOpenFailed,
+	utils.ArticleVideoReadFailed:  ErrArticleVideoReadFailed,
 }

@@ -17,6 +17,7 @@ func registerArticleRouter(
 
 	admin.POST("/create", handler.CreateArticle)
 	admin.POST("/update", handler.UpdateArticle)
+	admin.POST("/video", handler.UploadArticleVideo)
 	admin.POST("/rename", handler.RenameArticle)
 	admin.POST("/move", handler.MoveArticle)
 	admin.DELETE("/:id", handler.Delete)

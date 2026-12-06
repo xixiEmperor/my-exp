@@ -27,6 +27,11 @@ const (
 	ArticleCorruptImage
 	ArticleImageOpenFailed
 	ArticleImageReadFailed
+	ArticleEmptyVideo
+	ArticleVideoTooLarge
+	ArticleUnsupportedVideo
+	ArticleVideoOpenFailed
+	ArticleVideoReadFailed
 )
 
 // validateArticleUpdate 在任何上传和写库前检查整批输入，避免部分文件先上传。
@@ -83,4 +88,45 @@ func ImageContentType(file io.ReadSeeker) (string, ArticleValidationIssue, error
 		return "", ArticleImageReadFailed, err
 	}
 	return mime, ArticleValid, nil
+}
+
+// isMP4Signature 识别 ISO BMFF 容器中的常见 MP4 品牌，避免部分合规 MP4 被通用嗅探判成二进制流。
+func isMP4Signature(prefix []byte) bool {
+	if len(prefix) < 12 || string(prefix[4:8]) != "ftyp" {
+		return false
+	}
+	switch string(prefix[8:12]) {
+	case "isom", "iso2", "iso3", "iso4", "iso5", "iso6",
+		"mp41", "mp42", "avc1", "M4V ", "MSNV", "dash", "hev1", "hvc1":
+		return true
+	default:
+		return false
+	}
+}
+
+// VideoContentType 根据文件头签名判断视频类型并返回标准 MIME 与扩展名，不信任文件名或请求头。
+func VideoContentType(file io.ReadSeeker) (string, string, ArticleValidationIssue, error) {
+	var prefix [512]byte
+	n, err := io.ReadFull(file, prefix[:])
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return "", "", ArticleVideoReadFailed, err
+	}
+	sample := prefix[:n]
+	mime := http.DetectContentType(sample)
+
+	var contentType, ext string
+	switch {
+	case mime == "video/mp4" || isMP4Signature(sample):
+		contentType, ext = "video/mp4", "mp4"
+	case mime == "video/webm":
+		contentType, ext = "video/webm", "webm"
+	default:
+		return "", "", ArticleUnsupportedVideo, nil
+	}
+
+	// 检查后恢复流位置，后续上传必须包含完整文件内容。
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return "", "", ArticleVideoReadFailed, err
+	}
+	return contentType, ext, ArticleValid, nil
 }

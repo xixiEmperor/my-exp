@@ -50,3 +50,8 @@ export interface MoveArticleReq {
 
 // 响应包含移动后实际保存的标题和所属目录。
 export type MoveArticleResp = ArticleBrief;
+
+// 上传文章视频成功后返回的公开 CDN 地址。
+export interface UploadArticleVideoResp {
+    url: string;
+}

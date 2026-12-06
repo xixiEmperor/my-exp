@@ -57,6 +57,24 @@ export function articleSeparatorExtensions(viewRef: RefObject<EditorView | null>
     ];
 }
 
+// 在光标处插入独立分隔符块，选中文字时保留原文，光标落到分隔符之后。
+export function insertArticleSeparator(view: EditorView | null) {
+    if (!view || view.state.readOnly) {
+        return;
+    }
+
+    const position = view.state.selection.main.head;
+    const text = `\n${ARTICLE_SEPARATOR}\n`;
+
+    view.dispatch({
+        changes: { from: position, insert: text },
+        selection: { anchor: position + text.length },
+        scrollIntoView: true,
+    });
+
+    view.focus();
+}
+
 export default function InsertArticleSeparator({
     viewRef,
     disabled,
@@ -64,22 +82,10 @@ export default function InsertArticleSeparator({
     viewRef: RefObject<EditorView | null>;
     disabled: boolean;
 }) {
-    // 在光标处插入独立块，选中文字时保留原文，光标落到分隔符之后。
     const insert = () => {
-        const view = viewRef.current;
+        if (disabled) return;
 
-        if (!view || disabled || view.state.readOnly) return;
-
-        const position = view.state.selection.main.head;
-        const text = `\n${ARTICLE_SEPARATOR}\n`;
-
-        view.dispatch({
-            changes: { from: position, insert: text },
-            selection: { anchor: position + text.length },
-            scrollIntoView: true,
-        });
-
-        view.focus();
+        insertArticleSeparator(viewRef.current);
     };
 
     return (

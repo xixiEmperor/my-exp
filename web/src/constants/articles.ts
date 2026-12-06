@@ -16,3 +16,10 @@ export const ALLOWED_IMAGE_TYPES = new Set([
 ]);
 
 export const IMAGE_FILE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
+
+// 与后端 server/internal/constant/upload.go 中的 MaxVideoBytes 保持一致（50MB）。
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+
+export const ALLOWED_VIDEO_TYPES = new Set(['video/mp4', 'video/webm']);
+
+export const VIDEO_FILE_ACCEPT = 'video/mp4,video/webm,.mp4,.webm';

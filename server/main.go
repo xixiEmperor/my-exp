@@ -110,7 +110,7 @@ func run() (runErr error) {
 			AccountID:  cfg.R2AccountID,
 			APIToken:   cfg.R2APIToken,
 			BucketName: cfg.R2BucketName,
-		}, option.WithHTTPClient(&http.Client{Timeout: 30 * time.Second}))
+		}, option.WithHTTPClient(&http.Client{Timeout: 180 * time.Second}))
 		if err != nil {
 			return err
 		}

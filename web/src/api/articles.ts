@@ -7,6 +7,7 @@ import type {
     MoveArticleResp,
     RenameArticleReq,
     UpdateArticleReq,
+    UploadArticleVideoResp,
 } from '@/types/articles';
 
 // 移动文章，返回后端实际保存的信息并向调用方传递失败原因。
@@ -78,6 +79,25 @@ export const updateArticle = async (body: UpdateArticleReq, signal?: AbortSignal
         method: 'POST',
         path: '/articles/update',
         body,
+        credentials: 'include',
+        signal,
+    });
+};
+
+/** 上传单条文章视频到 R2，返回可供正文引用的 CDN 地址 */
+export const uploadArticleVideo = async (
+    articleId: string,
+    file: File,
+    signal?: AbortSignal,
+) => {
+    const formData = new FormData();
+    formData.append('article_id', articleId);
+    formData.append('file', file);
+
+    return await request<UploadArticleVideoResp>({
+        method: 'POST',
+        path: '/articles/video',
+        body: formData,
         credentials: 'include',
         signal,
     });

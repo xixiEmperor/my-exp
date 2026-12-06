@@ -182,6 +182,63 @@ func (h *ArticlesHandler) UpdateArticle(c *gin.Context) {
 	c.JSON(http.StatusOK, dto.SuccessWithData(0, "success", res))
 }
 
+// UploadArticleVideo 接收单条视频文件并直接上传到 R2，返回公开 CDN 地址。
+func (h *ArticlesHandler) UploadArticleVideo(c *gin.Context) {
+	// 为 multipart 边界和表单字段预留 2MB 冗余，超过上限时尽早截断读取。
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, cons.MaxVideoBytes+(2<<20))
+
+	parseErr := c.Request.ParseMultipartForm(cons.MultipartMemoryBytes)
+	if c.Request.MultipartForm != nil {
+		defer c.Request.MultipartForm.RemoveAll()
+	}
+	if parseErr != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(parseErr, &maxBytesErr) {
+			c.JSON(http.StatusBadRequest, dto.Fail(cons.BindError, service.ErrArticleVideoTooLarge.Error()))
+			return
+		}
+		c.JSON(http.StatusBadRequest, dto.Fail(cons.BindError, "无法处理视频上传表单"))
+		return
+	}
+
+	articleID := c.PostForm("article_id")
+	header, err := c.FormFile("file")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, dto.Fail(cons.BindError, "请选择要上传的视频文件"))
+		return
+	}
+
+	res, err := h.s.UploadArticleVideo(c.Request.Context(), articleID, header)
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrArticleValidation):
+			message := service.ErrArticleValidation.Error()
+			for _, validationError := range []error{
+				service.ErrArticleInvalidID,
+				service.ErrArticleEmptyVideo,
+				service.ErrArticleVideoTooLarge,
+				service.ErrArticleUnsupportedVideo,
+			} {
+				if errors.Is(err, validationError) {
+					message = validationError.Error()
+					break
+				}
+			}
+			c.JSON(http.StatusBadRequest, dto.Fail(cons.BindError, message))
+		case errors.Is(err, service.ErrArticleNotFound):
+			c.JSON(http.StatusNotFound, dto.Fail(cons.NotFound, "文章不存在"))
+		case errors.Is(err, service.ErrR2NotConfigured):
+			c.JSON(http.StatusInternalServerError, dto.Fail(cons.InternalError, "视频存储服务未配置"))
+		default:
+			logger.FromContext(c.Request.Context()).Error("上传文章视频失败", "type", "business", "error", err)
+			c.JSON(http.StatusInternalServerError, dto.Fail(cons.InternalError, "视频上传失败"))
+		}
+		return
+	}
+
+	c.JSON(http.StatusOK, dto.SuccessWithData(0, "success", res))
+}
+
 // Delete 文章删除
 func (h *ArticlesHandler) Delete(c *gin.Context) {
 	id := c.Param("id")
