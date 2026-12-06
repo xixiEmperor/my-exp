@@ -84,12 +84,13 @@
     }
 }
 
-/* 正文视频播放器：宽度贴合正文栏，限制最大高度避免竖屏视频占满多屏。 */
+/* 正文视频播放器：宽度贴合正文栏，底色与边框对齐阅读页纸张主题。 */
 .videoWrap {
     margin: 24px 0;
     overflow: hidden;
+    border: 1px solid var(--line);
     border-radius: 12px;
-    background: #000;
+    background: var(--paper-2);
 }
 
 .video {

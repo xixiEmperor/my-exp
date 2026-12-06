@@ -1,0 +1,6 @@
+# 独立隔离渲染工程，避免与仓库根 workspace 互相影响。
+packages:
+    - '.'
+
+onlyBuiltDependencies:
+    - esbuild
