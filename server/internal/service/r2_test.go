@@ -347,3 +347,31 @@ func TestImageCreateFolder(t *testing.T) {
 		t.Fatalf("空目录结果错误: %+v, %v", content, err)
 	}
 }
+
+// TestUploadFileCustomHeaders 验证 UploadFile 会透传自定义请求头（如永久强缓存 Cache-Control）。
+func TestUploadFileCustomHeaders(t *testing.T) {
+	const cacheControl = "public, max-age=31536000, immutable"
+	var gotCacheControl, gotContentType string
+
+	s := newTestR2Service(t, func(w http.ResponseWriter, r *http.Request) {
+		gotCacheControl = r.Header.Get("Cache-Control")
+		gotContentType = r.Header.Get("Content-Type")
+		writeImageJSON(w, map[string]any{"key": "my-exp/a/v.webm", "size": "4"}, "")
+	})
+
+	if _, err := s.UploadFile(
+		context.Background(),
+		"my-exp/a/v.webm",
+		strings.NewReader("webm"),
+		"video/webm",
+		option.WithHeader("Cache-Control", cacheControl),
+	); err != nil {
+		t.Fatal(err)
+	}
+	if gotCacheControl != cacheControl {
+		t.Fatalf("Cache-Control=%q，期望=%q", gotCacheControl, cacheControl)
+	}
+	if gotContentType != "video/webm" {
+		t.Fatalf("Content-Type=%q，期望=%q", gotContentType, "video/webm")
+	}
+}

@@ -70,6 +70,7 @@ func (s *R2Service) UploadFile(
 	key string,
 	body io.Reader,
 	contentType string,
+	opts ...option.RequestOption,
 ) (*r2.BucketObjectUploadResponse, error) {
 	// 文件路径不能以 / 结尾，避免把上传文件当成文件夹占位对象。
 	if err := validateR2Key(key, false); err != nil {
@@ -79,8 +80,8 @@ func (s *R2Service) UploadFile(
 	if body == nil {
 		return nil, errors.New("上传内容不能为空")
 	}
-	// 将内容和文件类型交给统一上传方法，使用原路径新建或覆盖对象。
-	return s.upload(ctx, key, body, contentType)
+	// 将内容、文件类型和额外请求头交给统一上传方法，使用原路径新建或覆盖对象。
+	return s.upload(ctx, key, body, contentType, opts...)
 }
 
 // 先不看

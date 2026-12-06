@@ -6,6 +6,7 @@ import rehypeSlug from 'rehype-slug';
 import rehypeHighlight from 'rehype-highlight';
 import 'highlight.js/styles/github-dark.css';
 import styles from './MarkdownReadonly.module.scss';
+import ArticleVideo from './ArticleVideo';
 import ImageLightbox from './ImageLightbox';
 import MermaidDiagram from './MermaidDiagram';
 import { remarkArticleSeparator, urlTransform } from '../../utils/markdown-plugin';
@@ -91,17 +92,7 @@ const baseMarkdownComponents: MarkdownProps['components'] = {
                 return <pre {...props}>{children}</pre>;
             }
 
-            return (
-                <div className={styles.videoWrap}>
-                    <video
-                        className={styles.video}
-                        src={src}
-                        controls
-                        preload="metadata"
-                        playsInline
-                    />
-                </div>
-            );
+            return <ArticleVideo src={src} />;
         }
 
         if (language) {

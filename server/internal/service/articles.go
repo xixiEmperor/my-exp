@@ -16,6 +16,7 @@ import (
 	"zhiye/server/internal/repository"
 	"zhiye/server/internal/utils"
 
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	gonanoid "github.com/matoous/go-nanoid/v2"
 )
 
@@ -294,7 +295,13 @@ func (s *ArticlesService) UploadArticleVideo(
 		return dto.UploadArticleVideoResp{}, err
 	}
 	key := fmt.Sprintf("my-exp/%s/%s.%s", id, videoID, ext)
-	if _, err := s.r2Svc.UploadFile(c, key, file, contentType); err != nil {
+	if _, err := s.r2Svc.UploadFile(
+		c,
+		key,
+		file,
+		contentType,
+		option.WithHeader("Cache-Control", cons.ImmutableCacheControl),
+	); err != nil {
 		return dto.UploadArticleVideoResp{}, fmt.Errorf("%w: 上传 %s: %w", ErrCDNPostFailed, key, err)
 	}
 
