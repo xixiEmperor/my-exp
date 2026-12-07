@@ -1,25 +1,20 @@
-// 后台和阅读页共用边界，编辑器继续占满右侧工作区。
+// 后台与阅读页共用类 VS Code 全宽侧栏布局，右侧工作区占满剩余宽度并保留舒适的左右内边距。
 .layout {
-    width: min(1312px, calc(100% - 104px));
-    grid-template-columns: 300px minmax(0, 1fr);
-    gap: 40px;
-
-    > aside {
-        padding-top: 28px;
+    > main {
+        padding-inline: 32px;
     }
 
     @media (max-width: 1100px) {
-        width: calc(100% - 64px);
-        grid-template-columns: 260px minmax(0, 1fr);
-        gap: 32px;
+        > main {
+            padding-inline: 24px;
+        }
     }
 
     @media (max-width: 900px) {
         width: calc(100% - 40px);
-        grid-template-columns: minmax(0, 1fr);
 
-        > aside {
-            padding-top: 0;
+        > main {
+            padding-inline: 0;
         }
     }
 

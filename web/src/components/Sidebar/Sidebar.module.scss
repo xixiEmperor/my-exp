@@ -1,11 +1,13 @@
-/* 通用左右两栏：左侧侧边栏吸顶，右侧内容自适应剩余宽度。
-   宽度走全站统一的 --shell，和顶栏、页脚对齐。 */
+/* 类 VS Code 通用左右两栏：左侧侧边栏贴边吸顶且可拖拽调宽，右侧内容占满剩余视口宽度。 */
 .layout {
     display: grid;
-    grid-template-columns: 280px minmax(0, 1fr);
-    gap: 32px;
-    width: calc(100% - 60px);
-    margin: 0 auto;
+    grid-template-columns: clamp(220px, var(--sidebar-width, 300px), min(640px, 50vw)) minmax(
+            0,
+            1fr
+        );
+    gap: 0;
+    width: 100%;
+    margin: 0;
 }
 
 .sidebar {
@@ -18,7 +20,8 @@
     /* 高度锁在视口内，下半部分的滚动条才会落在侧边栏里面 */
     height: calc(100vh - var(--header));
     min-height: 0;
-    padding: 4px 24px 24px 0;
+    min-width: 0;
+    padding: 20px 16px 24px 20px;
     border-right: 1px solid var(--line);
 
     /* 上半部分交给内容自己决定高度 */
@@ -46,6 +49,63 @@
 
 .content {
     min-width: 0;
+}
+
+// 左侧边栏右边缘拖拽手柄：中心对齐 1px 右边框，悬停或拖拽时高亮指示线。
+.resizeHandle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: -8.5px;
+    z-index: 4;
+    width: 16px;
+    cursor: col-resize;
+    touch-action: none;
+
+    &::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        width: 3px;
+        border-radius: 999px;
+        background: transparent;
+        transform: translateX(-50%);
+        transition: background-color 0.18s ease;
+    }
+
+    &:hover::after,
+    &:focus-visible::after {
+        background: color-mix(in srgb, var(--accent) 45%, var(--line));
+    }
+
+    &.resizing::after {
+        background: var(--accent);
+    }
+
+    &:focus-visible {
+        outline: none;
+    }
+}
+
+// 拖拽调节时在分割线右侧顶部浮动展示当前侧栏像素宽度。
+.widthBadge {
+    position: absolute;
+    top: 12px;
+    left: calc(100% + 12px);
+    z-index: 5;
+    width: fit-content;
+    padding: 4px 12px;
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+    border-radius: 999px;
+    color: var(--accent-deep);
+    background: var(--paper);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 10%);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
 }
 
 // 触摸目标至少 44px，按钮颜色直接继承当前页面主题。
@@ -138,7 +198,13 @@
         grid-template-columns: minmax(0, 1fr);
         gap: 20px;
         width: min(var(--shell), 100% - 30px);
+        margin: 0 auto;
         padding: 18px 0 40px;
+    }
+
+    .resizeHandle,
+    .widthBadge {
+        display: none;
     }
 
     .sidebar {

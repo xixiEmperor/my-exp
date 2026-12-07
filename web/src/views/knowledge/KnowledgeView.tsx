@@ -1,11 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, type CSSProperties } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo } from 'react';
 import { Link, Outlet, useNavigate, useParams } from 'react-router-dom';
 import Sidebar from '@/components/Sidebar/Sidebar';
 import ArticleTree from '@/components/ArticleTree/ArticleTree';
 import { useArticles } from '@/hooks/useArticles';
 import { useArticleTree } from '@/hooks/useArticleTree';
 import { useArticlesStore } from '@/stores/articles';
-import { useUIStore } from '@/stores/ui';
 import type { TreeNode } from '@/types/article-tree';
 import styles from './KnowledgeView.module.scss';
 
@@ -18,7 +17,6 @@ export default function KnowledgeView() {
     const activeArticle = useArticlesStore((state) =>
         articleId ? state.articles[articleId] : undefined,
     );
-    const readingWidth = useUIStore((state) => state.readingWidth);
 
     // 目录和详情都复用已有的状态管理与 hook，这里只负责把两者串起来
     const { find, folderChildrenRequest } = useArticleTree();
@@ -70,7 +68,6 @@ export default function KnowledgeView() {
             </Suspense>
             <Sidebar
                 className={styles.layout}
-                style={{ '--reading-width': `${readingWidth}px` } as CSSProperties}
                 top={
                     <>
                         {/* 目录标识沿用阅读 demo，让真实文章入口更容易辨认。 */}

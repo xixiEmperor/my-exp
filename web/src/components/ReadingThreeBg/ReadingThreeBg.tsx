@@ -43,7 +43,7 @@ export default function ReadingThreeBg() {
     );
 
     const themePref = useUIStore((state) => state.theme);
-    const readingWidth = useUIStore((state) => state.readingWidth);
+    const sidebarWidth = useUIStore((state) => state.sidebarWidth);
     const homeWeatherIndex = useHomeInteraction((state) => state.weatherIndex);
     const prefersDark = usePrefersDark();
 
@@ -123,7 +123,7 @@ export default function ReadingThreeBg() {
             globalThis.cancelAnimationFrame(frameId);
             globalThis.removeEventListener('resize', syncEngine);
         };
-    }, [syncEngine, readingWidth, isMobile]);
+    }, [syncEngine, sidebarWidth, isMobile]);
 
     if (!supported || isMobile) {
         return null;

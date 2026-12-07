@@ -9,13 +9,18 @@
     min-width: 0;
 }
 
-/* 正文在左，目录在右。列间距转为正文列左右内边距，使左右拖拽手柄贴合列边界 */
+/* 正文占满左侧栏与右侧目录之间的全部空间，右侧预留视口边距避免目录贴边 */
 .reading {
     display: grid;
     // 右侧栏加宽到 240px，给目录标题和文章信息留出更多横向空间。
     grid-template-columns: minmax(0, 1fr) 240px;
     align-items: start;
     gap: 0;
+    padding-right: 28px;
+
+    @media (max-width: 1100px) {
+        padding-right: 20px;
+    }
 
     // 文章页沿用侧栏的 900px 移动断点，较窄的 PC 屏幕也把信息留在右侧目录下。
     > :global([data-article-toc]) {
@@ -30,14 +35,14 @@
     }
 }
 
-// 正文、文章信息和页脚共用这一列，PC 端用左右内边距替代列间距，使左侧手柄与目录右边框重合。
+// 正文、文章信息和页脚共用这一列，随左侧边栏宽度自动占满剩余空间。
 .articleColumn {
     position: relative;
     width: 100%;
     min-width: 0;
     padding: 32px 40px 0;
 
-    // 取消全局 .reader-prose 的 68ch 上限，让正文真正随调节后的列宽伸展。
+    // 取消全局 .reader-prose 的 68ch / 720px 上限，让正文宽度完全基于左侧边栏自动适配。
     :global(.reader-prose) {
         max-width: 100%;
     }
@@ -94,6 +99,7 @@
 
     .reading {
         grid-template-columns: minmax(0, 1fr);
+        padding-right: 0;
 
         // 移动端的信息已经放在正文后，隐藏右侧栏，避免重复显示和空的网格行。
         > :global([data-article-toc]) {

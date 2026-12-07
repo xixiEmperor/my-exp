@@ -9,6 +9,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
+import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH } from '@/config/sidebarWidth';
+import { useSidebarWidth } from '@/hooks/useSidebarWidth';
 import SiteIcon from '../SiteIcon/SiteIcon';
 import styles from './Sidebar.module.scss';
 
@@ -35,13 +37,14 @@ export interface SidebarProps {
     style?: CSSProperties;
 }
 
-// 通用左右两栏布局。左侧固定宽度并吸顶，上下两段各管各的：
-// 上半部分由内容撑开，下半部分吃掉剩余高度并独立滚动，右侧是页面主体。
+// 通用左右两栏布局（类 VS Code 风格）。左侧贴边吸顶且可拖拽调宽，
+// 上半部分由内容撑开，下半部分吃掉剩余高度并独立滚动，右侧占满剩余视口宽度。
 export default function Sidebar({ top, bottom, children, className, style }: SidebarProps) {
     const location = useLocation();
     const dialogId = useId();
     const dialogRef = useRef<HTMLDialogElement>(null);
     const closeRef = useRef<HTMLButtonElement>(null);
+    const sidebarRef = useRef<HTMLElement>(null);
     const [toggleSlot, setToggleSlot] = useState<HTMLElement | null>(null);
     const [openedLocationKey, setOpenedLocationKey] = useState<string | null>(null);
     const isMobile = useSyncExternalStore(
@@ -49,6 +52,15 @@ export default function Sidebar({ top, bottom, children, className, style }: Sid
         () => window.matchMedia(mobileQuery).matches,
         () => false,
     );
+    const {
+        sidebarWidth,
+        resizing,
+        resetWidth,
+        handleResizePointerDown,
+        handleResizePointerMove,
+        handleResizePointerEnd,
+        handleResizeKeyDown,
+    } = useSidebarWidth(sidebarRef);
 
     // 开关绑定当前路由，选中文章或前进后退后抽屉自动收起。
     const isOpen = isMobile && openedLocationKey === location.key;
@@ -86,19 +98,45 @@ export default function Sidebar({ top, bottom, children, className, style }: Sid
 
     // 允许调用方追加类名，没传时保持默认布局
     const layoutClassName = [styles.layout, className].filter(Boolean).join(' ');
+    const layoutStyle = {
+        ...style,
+        '--sidebar-width': `${sidebarWidth}px`,
+    } as CSSProperties;
 
     // 桌面和抽屉复用同一份内容，避免同时挂载两棵目录树和重复请求。
     const sidebarContent = (
-        <aside className={styles.sidebar}>
+        <aside ref={sidebarRef} className={styles.sidebar}>
             {/* 上半部分：留给导航区，没传内容时不会占位 */}
             {top ? <div className={styles.top}>{top}</div> : null}
             {/* 下半部分：占满剩余高度，内容超出时只在这一块滚动 */}
             {bottom ? <div className={styles.bottom}>{bottom}</div> : null}
+            {/* PC 端左侧栏右边缘拖拽手柄，调整文章列表树宽度并由右侧主内容区自适应剩余空间。 */}
+            {!isMobile && (
+                <>
+                    <div
+                        role="separator"
+                        tabIndex={0}
+                        aria-orientation="vertical"
+                        aria-label="拖拽调节左侧边栏宽度"
+                        aria-valuemin={MIN_SIDEBAR_WIDTH}
+                        aria-valuemax={MAX_SIDEBAR_WIDTH}
+                        aria-valuenow={sidebarWidth}
+                        title="左右拖拽调节左侧边栏宽度，双击恢复默认"
+                        className={`${styles.resizeHandle} ${resizing ? styles.resizing : ''}`}
+                        onPointerDown={handleResizePointerDown}
+                        onPointerMove={handleResizePointerMove}
+                        onPointerUp={handleResizePointerEnd}
+                        onPointerCancel={handleResizePointerEnd}
+                        onDoubleClick={resetWidth}
+                        onKeyDown={handleResizeKeyDown}
+                    />
+                </>
+            )}
         </aside>
     );
 
     return (
-        <div className={layoutClassName} style={style}>
+        <div className={layoutClassName} style={layoutStyle}>
             {isMobile ? (
                 <dialog
                     ref={dialogRef}
