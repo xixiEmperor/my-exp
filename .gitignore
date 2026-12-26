@@ -41,3 +41,5 @@ stats.html
 
 # 视频渲染工程的原始/压缩视频产物与抽帧目录不提交。
 tools/video-studio/out/
+
+playground/frontend-labs/

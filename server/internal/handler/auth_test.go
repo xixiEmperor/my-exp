@@ -29,7 +29,7 @@ func (s *loginStub) Login(context.Context, string, string) (*service.LoginResult
 // 反向代理通过 HTTP 转发时仍写入 Secure Cookie，并只返回公开用户字段。
 func TestVerifyReturnsUserAndSecureCookie(t *testing.T) {
 	s := &loginStub{}
-	h := NewAuthHandler(s, "callback", true)
+	h := NewAuthHandler(s, "callback", true, "")
 	r := gin.New()
 	r.POST("/verify", h.Verify)
 	req := httptest.NewRequest(http.MethodPost, "/verify", strings.NewReader(`{"loginId":"23456789","code":"123456"}`))
@@ -58,7 +58,7 @@ func TestVerifyReturnsUserAndSecureCookie(t *testing.T) {
 func TestVerifyRejectsInvalidLoginID(t *testing.T) {
 	s := &loginStub{}
 	r := gin.New()
-	r.POST("/verify", NewAuthHandler(s, "callback", false).Verify)
+	r.POST("/verify", NewAuthHandler(s, "callback", false, "").Verify)
 	for _, id := range []string{"", "2345678", "234567890", "!!!!!!!!", "abcdefgh"} {
 		req := httptest.NewRequest(http.MethodPost, "/verify", strings.NewReader(`{"loginId":"`+id+`","code":"123456"}`))
 		req.Header.Set("Content-Type", "application/json")
@@ -70,5 +70,50 @@ func TestVerifyRejectsInvalidLoginID(t *testing.T) {
 	}
 	if s.calls != 0 {
 		t.Fatal("非法标识进入了登录服务")
+	}
+}
+
+// [跨服务兼容: my-exp <-> mianjing]
+// 验证配置跨子域 COOKIE_DOMAIN=.swifthire.top 时，Verify 正确写入共享域 Cookie，
+// 且 Logout 同时下发共享域和历史 host-only 两条清除头，避免老用户退出残留。
+func TestSharedCookieDomainVerifyAndLogout(t *testing.T) {
+	s := &loginStub{}
+	h := NewAuthHandler(s, "callback", true, ".swifthire.top")
+	r := gin.New()
+	r.POST("/verify", h.Verify)
+	r.POST("/logout", h.Logout)
+
+	verifyReq := httptest.NewRequest(http.MethodPost, "/verify", strings.NewReader(`{"loginId":"23456789","code":"123456"}`))
+	verifyReq.Header.Set("Content-Type", "application/json")
+	verifyRes := httptest.NewRecorder()
+	r.ServeHTTP(verifyRes, verifyReq)
+	if verifyRes.Code != http.StatusOK {
+		t.Fatalf("共享域登录失败: %d, %s", verifyRes.Code, verifyRes.Body.String())
+	}
+	verifyCookies := verifyRes.Result().Cookies()
+	// RFC 6265 规范下 Go http.SetCookie 写出并解析回 Cookie.Domain 时会移除前导点（.swifthire.top -> swifthire.top）
+	if len(verifyCookies) != 1 || verifyCookies[0].Name != "token" || verifyCookies[0].Domain != "swifthire.top" || !verifyCookies[0].HttpOnly || !verifyCookies[0].Secure {
+		t.Fatalf("共享域 Cookie 配置错误: %+v", verifyCookies)
+	}
+
+	logoutReq := httptest.NewRequest(http.MethodPost, "/logout", nil)
+	logoutRes := httptest.NewRecorder()
+	r.ServeHTTP(logoutRes, logoutReq)
+	if logoutRes.Code != http.StatusOK {
+		t.Fatalf("退出登录失败: %d", logoutRes.Code)
+	}
+	var clearedShared, clearedHostOnly bool
+	for _, ck := range logoutRes.Result().Cookies() {
+		if ck.Name == "token" && ck.MaxAge < 0 {
+			if ck.Domain == "swifthire.top" {
+				clearedShared = true
+			}
+			if ck.Domain == "" {
+				clearedHostOnly = true
+			}
+		}
+	}
+	if !clearedShared || !clearedHostOnly {
+		t.Fatalf("Logout 未同时清理共享域与历史 host-only token Cookie: %+v", logoutRes.Result().Cookies())
 	}
 }

@@ -27,6 +27,9 @@ type AuthHandler struct {
 	authService   authService
 	callbackToken string
 	cookieSecure  bool
+	// [跨服务兼容: my-exp <-> mianjing]
+	// 同主域共享 Cookie 作用域（生产配置 ".swifthire.top"，本地留空表示 host-only）。
+	cookieDomain string
 }
 
 // 接口由使用方定义，只列出 handler 需要的方法，测试时可以模拟服务故障。
@@ -35,8 +38,13 @@ type authService interface {
 	Login(context.Context, string, string) (*service.LoginResult, error)
 }
 
-func NewAuthHandler(s authService, callbackToken string, cookieSecure bool) *AuthHandler {
-	return &AuthHandler{authService: s, callbackToken: callbackToken, cookieSecure: cookieSecure}
+func NewAuthHandler(s authService, callbackToken string, cookieSecure bool, cookieDomain string) *AuthHandler {
+	return &AuthHandler{
+		authService:   s,
+		callbackToken: callbackToken,
+		cookieSecure:  cookieSecure,
+		cookieDomain:  strings.TrimSpace(cookieDomain),
+	}
 }
 
 func (a *AuthHandler) GetWechatCallback(c *gin.Context) {
@@ -164,12 +172,17 @@ func (a *AuthHandler) Verify(c *gin.Context) {
 	// URL 编码保证中文、空格和引号可以安全放进 Cookie，前端用 decodeURIComponent 还原。
 	maxAge := int(service.TokenTTL / time.Second)
 	secure := a.cookieSecure || c.Request.TLS != nil
-	// Path=/ 允许页面读取 userinfo；不设置 Domain，限制为当前主机。
-	// SameSite=Lax 适用于当前同站点部署；userinfo 仅供展示，不能作为权限依据。
+	// [跨服务兼容: my-exp <-> mianjing]
+	// Cookie 名固定为 "token"，与 my-exp 既有线上用户及 mianjing 后端 SSO 中间件保持一致。
+	// 生产配置 COOKIE_DOMAIN=.swifthire.top 后，blog.swifthire.top、swifthire.top / interview.swifthire.top
+	// 及其 API 后端和 Next.js SSR 服务端都能自动携带/读取该 HttpOnly Cookie；
+	// 本地留空时退化为 host-only（localhost 跨端口仍可互通，注意前后端统一用 localhost 勿混用 127.0.0.1）。
+	// SameSite=Lax 兼顾顶层导航携带与基础 CSRF 防护。
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name:     "token",
 		Value:    result.Token,
 		Path:     "/",
+		Domain:   a.cookieDomain,
 		MaxAge:   maxAge,
 		HttpOnly: true,
 		Secure:   secure,
@@ -199,20 +212,37 @@ func (a *AuthHandler) CurrentUser(c *gin.Context) {
 func (a *AuthHandler) Logout(c *gin.Context) {
 	secure := a.cookieSecure || c.Request.TLS != nil
 
-	// 删除两个cookie
+	// 删除主作用域 Cookie（含跨子域共享域或本地 host-only 域）
 	c.SetCookieData(&http.Cookie{
 		Name:     "token",
 		Value:    "",
 		Path:     "/",
+		Domain:   a.cookieDomain,
 		MaxAge:   -1,
 		HttpOnly: true,
 		Secure:   secure,
 		SameSite: http.SameSiteLaxMode,
 	})
+	// [跨服务兼容: my-exp <-> mianjing]
+	// 启用跨子域 Domain（如 .swifthire.top）后，早期版本在 api.swifthire.top 下种过的
+	// host-only（Domain=""）历史 token Cookie 仍可能残留在老用户浏览器中。
+	// 这里额外补发一条 host-only 清除头，避免退出登录后出现旧 Cookie 兜底导致“退不掉”的幽灵态。
+	if a.cookieDomain != "" {
+		c.SetCookieData(&http.Cookie{
+			Name:     "token",
+			Value:    "",
+			Path:     "/",
+			MaxAge:   -1,
+			HttpOnly: true,
+			Secure:   secure,
+			SameSite: http.SameSiteLaxMode,
+		})
+	}
 	c.SetCookieData(&http.Cookie{
 		Name:     "userinfo",
 		Value:    "",
 		Path:     "/",
+		Domain:   a.cookieDomain,
 		MaxAge:   -1,
 		HttpOnly: false,
 		Secure:   secure,

@@ -55,7 +55,7 @@ func TestCurrentUser(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := gin.New()
-			registerAuthRouter(r.Group("/api/v1"), handler.NewAuthHandler(nil, "callback", true), currentUserStub{missing: tt.missing}, memory.NewStore())
+			registerAuthRouter(r.Group("/api/v1"), handler.NewAuthHandler(nil, "callback", true, ""), currentUserStub{missing: tt.missing}, memory.NewStore())
 			req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/me", nil)
 			if tt.token != "" {
 				req.AddCookie(&http.Cookie{Name: "token", Value: tt.token})

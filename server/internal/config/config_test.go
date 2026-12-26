@@ -59,3 +59,31 @@ func TestCookieSecureConfig(t *testing.T) {
 		}
 	}
 }
+
+// [跨服务兼容: my-exp <-> mianjing] 验证跨子域 COOKIE_DOMAIN 与 CORS_EXTRA_ORIGINS 解析与非法值校验。
+func TestCookieDomainAndCORSExtraOriginsConfig(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("MYSQL_DSN", "test-dsn")
+	t.Setenv("WECHAT_CALLBACK_TOKEN", "test-token")
+	t.Setenv("JWT_SECRET", "test-secret")
+
+	t.Setenv("COOKIE_DOMAIN", " .swifthire.top ")
+	t.Setenv("CORS_EXTRA_ORIGINS", " https://a.swifthire.top , , https://b.swifthire.top ")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("合法共享域配置加载失败: %v", err)
+	}
+	if cfg.CookieDomain != ".swifthire.top" {
+		t.Fatalf("CookieDomain = %q, want .swifthire.top", cfg.CookieDomain)
+	}
+	if len(cfg.CORSExtraOrigins) != 2 || cfg.CORSExtraOrigins[0] != "https://a.swifthire.top" || cfg.CORSExtraOrigins[1] != "https://b.swifthire.top" {
+		t.Fatalf("CORSExtraOrigins = %#v", cfg.CORSExtraOrigins)
+	}
+
+	for _, bad := range []string{"https://swifthire.top", "swifthire.top:8080", ".swifthire.top/path", "a b"} {
+		t.Setenv("COOKIE_DOMAIN", bad)
+		if _, err := Load(); err == nil {
+			t.Fatalf("非法 COOKIE_DOMAIN %q 未被拒绝", bad)
+		}
+	}
+}

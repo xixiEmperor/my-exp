@@ -25,6 +25,16 @@ type Config struct {
 	AdminOpenID string
 	// 默认启用生产环境的安全 Cookie，本地 HTTP 开发可以显式关闭。
 	CookieSecure bool
+	// [跨服务兼容: my-exp <-> mianjing]
+	// 可选：跨子域共享身份 Cookie 的 Domain 属性。
+	// 生产环境设为 ".swifthire.top" 后，blog.swifthire.top、swifthire.top / interview.swifthire.top
+	// 以及各自后端与 Next.js SSR 服务端均可直接读取同一个 HttpOnly `token` Cookie 实现轻量 SSO；
+	// 本地开发请保持留空（同主机 localhost 跨端口自动共享 Cookie）。
+	CookieDomain string
+	// [跨服务兼容: my-exp <-> mianjing]
+	// 可选：通过环境变量 CORS_EXTRA_ORIGINS 追加的跨域前端来源（逗号分隔），
+	// 便于接入新子域或临时联调域名而无需重新编译后端。
+	CORSExtraOrigins []string
 	// R2 图片存储为可选项，三项都未配置时不启用图片上传。
 	R2AccountID  string
 	R2APIToken   string
@@ -41,6 +51,8 @@ func Load() (Config, error) {
 	}
 	cfg := Config{
 		CookieSecure:        true,
+		CookieDomain:        strings.TrimSpace(os.Getenv("COOKIE_DOMAIN")),
+		CORSExtraOrigins:    parseCSVEnv(os.Getenv("CORS_EXTRA_ORIGINS")),
 		Port:                os.Getenv("PORT"),
 		MySQLDSN:            os.Getenv("MYSQL_DSN"),
 		RedisAddr:           os.Getenv("REDIS_ADDR"),
@@ -51,6 +63,11 @@ func Load() (Config, error) {
 		R2APIToken:          os.Getenv("R2_API_TOKEN"),
 		R2BucketName:        os.Getenv("R2_BUCKET_NAME"),
 		DemoSourceRoot:      strings.TrimSpace(os.Getenv("DEMO_SOURCE_ROOT")),
+	}
+	// [跨服务兼容: my-exp <-> mianjing]
+	// 防止误将完整 URL（含协议、路径、端口或空白）写入 COOKIE_DOMAIN 导致浏览器静默丢弃共享 Cookie。
+	if cfg.CookieDomain != "" && strings.ContainsAny(cfg.CookieDomain, " \t\r\n/:") {
+		return Config{}, errors.New("COOKIE_DOMAIN 不能包含协议、路径、端口或空白字符（例如填写 .swifthire.top）")
 	}
 	// 只信任启动配置，不使用客户端可伪造的转发请求头判断 HTTPS。
 	if value := os.Getenv("COOKIE_SECURE"); value != "" {
@@ -83,4 +100,23 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+// parseCSVEnv 解析逗号分隔的环境变量列表，自动去除首尾空白并忽略空项。
+func parseCSVEnv(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	result := make([]string, 0, len(parts))
+	for _, part := range parts {
+		trimmed := strings.TrimSpace(part)
+		if trimmed != "" {
+			result = append(result, trimmed)
+		}
+	}
+	if len(result) == 0 {
+		return nil
+	}
+	return result
 }

@@ -123,7 +123,7 @@ func run() (runErr error) {
 	demoResourceService := service.NewDemoResourceService(demoResourcesRepo, r2Service, cfg.DemoSourceRoot)
 
 	// 3. 创建各部分 handler
-	authHandler := handler.NewAuthHandler(authService, cfg.WechatCallbackToken, cfg.CookieSecure)
+	authHandler := handler.NewAuthHandler(authService, cfg.WechatCallbackToken, cfg.CookieSecure, cfg.CookieDomain)
 	articleHandler := handler.NewArticlesHandler(articleService)
 	folderHandler := handler.NewFoldersHandler(folderService)
 	fileHandler := handler.NewFileHandler(fileService)
@@ -131,6 +131,19 @@ func run() (runErr error) {
 
 	// 4. 创建装配后的路由，跨域配置随路由一起传入，保证中间件先于路由挂载。
 	// 前端 dev server 监听在 127.0.0.1，和 localhost 属于不同的源，两个都要放行。
+	// [跨服务兼容: my-exp <-> mianjing]
+	// 放行 AI 面试平台（mianjing）的本地 Next.js 开发源与同主域生产源，
+	// 使面试平台前端登录弹窗可直接携带凭证（credentials: include）调用 /api/v1/auth/verify 和 /logout。
+	allowOrigins := mergeAllowedOrigins([]string{
+		"http://localhost:5173",
+		"http://127.0.0.1:5173",
+		"http://localhost:3000",
+		"http://127.0.0.1:3000",
+		"https://my-exp.pages.dev",
+		"https://blog.swifthire.top",
+		"https://swifthire.top",
+		"https://interview.swifthire.top",
+	}, cfg.CORSExtraOrigins)
 	engine := router.NewRouterGroup(
 		authHandler,
 		articleHandler,
@@ -138,12 +151,7 @@ func run() (runErr error) {
 		fileHandler,
 		demoResourceHandler,
 		cors.Config{
-			AllowOrigins: []string{
-				"http://localhost:5173",
-				"http://127.0.0.1:5173",
-				"https://my-exp.pages.dev",
-				"https://blog.swifthire.top",
-			},
+			AllowOrigins:     allowOrigins,
 			AllowMethods:     []string{"GET", "POST", "PUT", "DELETE"},
 			AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
 			ExposeHeaders:    []string{"Content-Length", "X-Request-ID"},
@@ -172,6 +180,26 @@ func run() (runErr error) {
 	defer stop()
 	logs.Info("知页后端已启动", "type", "system", "address", address)
 	return serveHTTP(signalCtx, listener, engine)
+}
+
+// mergeAllowedOrigins 合并默认白名单与环境变量追加的跨域来源并去重。
+// [跨服务兼容: my-exp <-> mianjing] 便于未来扩展更多 *.swifthire.top 子应用接入同一认证入口。
+func mergeAllowedOrigins(defaults, extras []string) []string {
+	seen := make(map[string]struct{}, len(defaults)+len(extras))
+	merged := make([]string, 0, len(defaults)+len(extras))
+	for _, list := range [][]string{defaults, extras} {
+		for _, origin := range list {
+			if origin == "" {
+				continue
+			}
+			if _, exists := seen[origin]; exists {
+				continue
+			}
+			seen[origin] = struct{}{}
+			merged = append(merged, origin)
+		}
+	}
+	return merged
 }
 
 // serveHTTP 把服务结束和停止信号汇总到入口，日志文件在请求结束后才关闭。

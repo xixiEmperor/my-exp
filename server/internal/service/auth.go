@@ -47,16 +47,29 @@ func (a *AuthService) Login(ctx context.Context, loginId, code string) (*LoginRe
 		return nil, err
 	}
 	// 直接复用验证时取得的用户，不再查询一次数据库。
-	token, err := a.GenerateToken(user.ID)
+	// [跨服务兼容: my-exp <-> mianjing]
+	// 登录签发时将用户 ID、昵称与角色一并写入 JWT Claims，供 AI 面试平台（mianjing）本地验签后
+	// 自动创建/同步本地 PostgreSQL 影子用户，无需跨库访问 my-exp 的 MySQL。
+	token, err := a.GenerateTokenForUser(user)
 	if err != nil {
 		return nil, fmt.Errorf("签发登录令牌: %w", err)
 	}
 	return &LoginResult{User: user, Token: token}, nil
 }
 
+// Claims 定义 my-exp 与同主域子系统（如 mianjing）共享的 HS256 JWT 载荷契约。
+// 注意：Issuer 固定为 "my-exp"，子系统验签时必须同时校验算法(HS256)、签名密钥、Issuer 与过期时间。
 type Claims struct {
 	// 与 MySQL BIGINT UNSIGNED 和 model.Users.ID 保持一致。
 	UserID uint64 `json:"id"`
+	// [跨服务兼容: my-exp <-> mianjing]
+	// 可选展示昵称（omitempty 保证老版本仅含 id 的令牌仍可平滑解析）。
+	// mianjing 首次为该用户建立本地影子档案时用作初始 nickname；my-exp 自身仍以查库结果为准。
+	Name string `json:"name,omitempty"`
+	// [跨服务兼容: my-exp <-> mianjing]
+	// 可选认证中心角色（admin / user），仅作参考元数据；
+	// 子系统业务权限（如 mianjing 的 student / admin）必须由各自业务库最终裁决，禁止直接信任跨系统角色名。
+	Role string `json:"role,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -144,8 +157,19 @@ func (a *AuthService) VerifyCode(ctx context.Context, loginId, code string) (*mo
 	return user, nil
 }
 
-// 生成 jwt
+// 生成 jwt（保留仅传 id 的旧签名，确保已有测试和调用方零破坏兼容）
 func (a *AuthService) GenerateToken(id uint64) (string, error) {
+	return a.GenerateTokenForUser(&model.Users{ID: id})
+}
+
+// GenerateTokenForUser 为完整用户签发 HS256 JWT。
+// [跨服务兼容: my-exp <-> mianjing]
+// 载荷写入 id / name / role 与固定 Issuer("my-exp")，供 my-exp 自身及同主域子系统（mianjing）本地验签复用。
+func (a *AuthService) GenerateTokenForUser(user *model.Users) (string, error) {
+	if user == nil || user.ID == 0 {
+		return "", errors.New("签发令牌的用户信息无效")
+	}
+
 	// .env 已在启动时加载到进程环境中，Getenv 读取内存中的值，不会重新读取文件。
 	jwtSecret := os.Getenv("JWT_SECRET")
 
@@ -155,7 +179,9 @@ func (a *AuthService) GenerateToken(id uint64) (string, error) {
 	}
 
 	claims := Claims{
-		UserID: id,
+		UserID: user.ID,
+		Name:   user.Name,
+		Role:   user.Role,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(TokenTTL)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
